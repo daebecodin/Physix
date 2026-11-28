@@ -161,3 +161,13 @@ This is a simplified starting system. I haven't recreated the actual planets' po
 - [NASA JPL Horizons](https://ssd.jpl.nasa.gov/horizons/)
 - [Horizons manual](https://ssd.jpl.nasa.gov/horizons/manual.html)
 - [Leapfrog solar system walkthrough](https://amor.cms.hu-berlin.de/~rodrigus/Jupyter%20Notebooks/Solar_System_N-Body_Simulation.html)
+
+## Astrophysical SPH
+
+A reusable 3D CPU SPH foundation lives in `core/physics/sph.h`, with self-gravity,
+pressure, internal energy, artificial shock viscosity, replaceable equations of
+state and moving gravity-only masses. A planet can be represented by many fluid
+elements; the initial ideal-gas model does not model rock or ice.
+
+See [the disk example and solver notes](examples/sph-disk/README.md) for the
+standalone C++20-to-HTML workflow, API, numerical checks and current limitations.

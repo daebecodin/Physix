@@ -30,3 +30,11 @@ set_target_properties(v1 PROPERTIES
 find_package(Matplot++ CONFIG REQUIRED)
 physix_add_executable(orbit SOURCES demos/orbit/orbit.cpp)
 target_link_libraries(orbit PRIVATE Matplot++::matplot)
+
+physix_add_executable(sph_disk SOURCES examples/sph-disk/disk.cpp)
+
+include(CTest)
+if(BUILD_TESTING)
+    physix_add_executable(sph_tests SOURCES tests/sph.cpp)
+    add_test(NAME sph COMMAND sph_tests)
+endif()

@@ -4,10 +4,10 @@
 
 ParticleBatch::ParticleBatch(std::string name)
     : batchName_(std::move(name)) {}
-    
-std::size_t ParticleBatch::batchSize() const {
-    return masses_.size();
-}
+
+    std::size_t ParticleBatch::batchSize() const {
+        return masses_.size();
+    }
 
 /* 
  * when adding a particle,
@@ -39,7 +39,8 @@ ParticleId ParticleBatch::add(const ParticleInitialConditions& p)
 }
 
 /*
- * 
+ * returns the mass of a single particle
+ * given its index
  */
 double ParticleBatch::mass(const ParticleId& pId) const
 {
@@ -47,7 +48,8 @@ double ParticleBatch::mass(const ParticleId& pId) const
 }
 
 /*
- * 
+ * returns an array of the position components of a single particle
+ * given its index
  */
 std::array<double, 3> ParticleBatch::position(const ParticleId& pId) const
 {
@@ -60,7 +62,8 @@ std::array<double, 3> ParticleBatch::position(const ParticleId& pId) const
 }
 
 /*
- * 
+ * returns an array of the velocity components of a single particle
+ * given its index
  */
 std::array<double, 3> ParticleBatch::velocity(const ParticleId& pId) const
 {
@@ -70,6 +73,27 @@ std::array<double, 3> ParticleBatch::velocity(const ParticleId& pId) const
     vel_arr[1] = vy_.at(pId.index);
     vel_arr[2] = vz_.at(pId.index);
     return vel_arr;
+}
+
+/*
+ * updates the state of a single particle in the batch
+ * the particles is selected by its index and supplied by the pos and vel arrays
+ */
+void ParticleBatch::setState(const ParticleId& id, const std::array<double, 3>& pos, const std::array<double, 3>& vel)
+{
+    const std::size_t idx = id.index;
+
+    // write to position vector
+    x_.at(idx) = pos[0];
+    y_.at(idx) = (pos[1]);
+    z_.at(idx) = (pos[2]);
+
+    // write to velocity vector
+    vx_.at(idx) = (vel[0]);
+    vy_.at(idx) = (vel[1]);
+    vz_.at(idx) = (vel[2]);
+
+
 }
 
 

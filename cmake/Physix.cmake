@@ -45,14 +45,15 @@ endif()
 if(NOT TARGET physix)
     add_library(physix STATIC
         "${PHYSIX_ROOT}/src/orbital/simulation.cpp"
-        "${PHYSIX_ROOT}/src/orbital/calculations.cpp"
-        "${PHYSIX_ROOT}/src/projectile/calculations.cpp"
         "${PHYSIX_ROOT}/src/projectile/input.cpp"
-        "${PHYSIX_ROOT}/core/physics/nbody.cpp"
+        "${PHYSIX_ROOT}/core/particle/particle.cpp"
+        "${PHYSIX_ROOT}/core/physics/physix_math.cpp"
     )
 
     target_include_directories(physix PUBLIC
         "${PHYSIX_ROOT}/core"
+        "${PHYSIX_ROOT}/core/particle"
+        "${PHYSIX_ROOT}/core/physics"
         "${PHYSIX_ROOT}/core/system"
     )
 

@@ -1,5 +1,4 @@
 #pragma once
-#include <iostream>
 #include <cstdio>
 #include <format>
 
@@ -32,9 +31,8 @@ struct ParticleInitialConditions
     std::string name;
     double mass {};
     double radius {};
-    std::array<double, 3> position;
-    std::array<double, 3> velocity;
-
+    std::array<double, 3> position {};
+    std::array<double, 3> velocity {};
 };
 
 struct ParticleId
@@ -55,6 +53,11 @@ class ParticleBatch
         std::array<double, 3> position(const ParticleId& pId) const;
 
         std::array<double, 3> velocity(const ParticleId& pId) const;
+
+        void setState(const ParticleId& id, const std::array<double, 3>& pos, const std::array<double, 3>& vel);
+
+        // set position
+        // set velocity
 
         std::size_t batchSize() const;
 

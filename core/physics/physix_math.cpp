@@ -1,0 +1,261 @@
+#include "physix_math.h"
+#include "constants.h"
+#include "particle.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <iostream>
+#include <numbers>
+#include <stdexcept>
+
+namespace Gravity = Physix::GravitationalForces;
+
+namespace
+{
+    template <class Real>
+    Real squaredMagnitude(Real x, Real y, Real z = Real{})
+    {
+        return x * x + y * y + z * z;
+    }
+
+    template <class Real>
+    Real inverseSquareAcceleration(Real strength, Real distanceSquared)
+    {
+        return strength / distanceSquared;
+    }
+
+    template <class Real>
+    Real checkedSofteningSquared(Real softening)
+    {
+        if (!std::isfinite(softening) || softening < Real{})
+            throw std::invalid_argument("Invalid gravity softening.");
+        return softening * softening;
+    }
+
+    template <class Real>
+    std::array<Real, 3> scaledDirection(Real magnitude, Real x, Real y, Real z, Real distance)
+    {
+        return {magnitude * x / distance, magnitude * y / distance, magnitude * z / distance};
+    }
+
+    template <class Real>
+    std::array<Real, 3> pointMassAcceleration(const std::array<Real, 3>& target,
+                                             const std::array<Real, 3>& source,
+                                             Real strength, Real softeningSquared)
+    {
+        const Real dx = source[0] - target[0];
+        const Real dy = source[1] - target[1];
+        const Real dz = source[2] - target[2];
+        const Real distanceSquared = squaredMagnitude(dx, dy, dz) + softeningSquared;
+        if (distanceSquared == Real{})
+            throw std::invalid_argument("Bodies must have non-zero separations");
+
+        const Real magnitude = inverseSquareAcceleration(strength, distanceSquared);
+        return scaledDirection(magnitude, dx, dy, dz, std::sqrt(distanceSquared));
+    }
+
+    enum class MasslessSources { Include, Skip };
+
+    // Read each caller's storage through accessors, without repacking it.
+    template <class Real, class PositionAt, class MassAt, class Store>
+    void computeAccelerations(std::size_t count, Real G, Real softeningSquared,
+                              MasslessSources masslessSources,
+                              PositionAt positionAt, MassAt massAt, Store store)
+    {
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const auto target = positionAt(i);
+            std::array<Real, 3> acceleration{};
+            for (std::size_t j = 0; j < count; ++j)
+            {
+                if (i == j)
+                    continue;
+
+                const Real sourceMass = massAt(j);
+                if (masslessSources == MasslessSources::Skip && sourceMass == Real{})
+                    continue;
+
+                const auto contribution =
+                    pointMassAcceleration(target, positionAt(j), G * sourceMass, softeningSquared);
+                for (std::size_t axis = 0; axis < acceleration.size(); ++axis)
+                    acceleration[axis] += contribution[axis];
+            }
+            store(i, acceleration);
+        }
+    }
+}
+
+namespace Physix::Orbital
+{
+    double delta(double d2, double d1)
+    {
+        return d2 - d1;
+    }
+
+    double distanceMagnitude(double dx, double dy, double dz)
+    {
+        return std::sqrt(squaredMagnitude(dx, dy, dz));
+    }
+
+    double accelerationMagnitude(double attractorMass, double distance)
+    {
+        return inverseSquareAcceleration(Gravity::UNIVERSAL_GRAVITY * attractorMass,
+                                         distance * distance);
+    }
+
+    double circularOrbitSpeed(double attractorMass, double distance)
+    {
+        return std::sqrt(Gravity::UNIVERSAL_GRAVITY * attractorMass / distance);
+    }
+
+    Vec3 vectorComponents(double accelerationMagnitude, double dx, double dy, double dz)
+    {
+        const double distance = distanceMagnitude(dx, dy, dz);
+        if (distance == 0)
+            throw std::invalid_argument("Bodies must have non-zero separations");
+        return scaledDirection(accelerationMagnitude, dx, dy, dz, distance);
+    }
+
+    Vec3 gravitationlAcceleration(const Body& attractor, const Body& attracted)
+    {
+        return pointMassAcceleration(attracted.position.data(), attractor.position.data(),
+                                     Gravity::UNIVERSAL_GRAVITY * attractor.mass, 0.0);
+    }
+
+    double distanceFromSun(const std::vector<Body>& bodies, std::size_t bodyIndex)
+    {
+        const auto& position = bodies[bodyIndex].position;
+        const auto& sun = bodies[0].position;
+        return distanceMagnitude(position.getX() - sun.getX(),
+                                 position.getY() - sun.getY(),
+                                 position.getZ() - sun.getZ());
+    }
+
+    std::vector<Vec3> systemAccelerations(const std::vector<Body>& bodies)
+    {
+        std::vector<Vec3> accelerations(bodies.size());
+        computeAccelerations(bodies.size(), Gravity::UNIVERSAL_GRAVITY, 0.0,
+            MasslessSources::Include,
+            [&](std::size_t i) { return bodies[i].position.data(); },
+            [&](std::size_t i) { return bodies[i].mass; },
+            [&](std::size_t i, const std::array<double, 3>& value) { accelerations[i] = value; });
+        return accelerations;
+    }
+}
+
+namespace Physix::Projectile
+{
+    double degreesToRadians(double theta)
+    {
+        return theta * (std::numbers::pi / 180);
+    }
+
+    std::vector<double> solveQuadratic(double a, double b, double c)
+    {
+        if (a == 0)
+        {
+            std::cout << "a cannot be 0\n";
+            return {};
+        }
+
+        const double discriminant = b * b - 4 * a * c;
+        if (discriminant > 0)
+        {
+            const double root = std::sqrt(discriminant);
+            return {(-b + root) / (2 * a), (-b - root) / (2 * a)};
+        }
+        if (discriminant == 0)
+            return {-b / (2 * a)};
+
+        return {};
+    }
+
+    double timeOfFlight(double verticalComponent, double yInitial, double yFinal)
+    {
+        double time = -1.0;
+        const auto roots = solveQuadratic(-Gravity::EARTH_GRAVITY / 2, verticalComponent,
+                                          -(yFinal - yInitial));
+        for (double root : roots)
+        {
+            if (root >= 0 && root > time)
+                time = root;
+        }
+        return time;
+    }
+
+    std::vector<double> vectorComponents(double magnitude, double theta)
+    {
+        const double angle = degreesToRadians(theta);
+        return {magnitude * std::cos(angle), magnitude * std::sin(angle)};
+    }
+
+    double horizontalDisplacement(double horizontalComponent, double timeOfFlight)
+    {
+        return horizontalComponent * timeOfFlight;
+    }
+
+    std::vector<double> landingVelocity(double initialVx, double initialVy, double timeOfFlight)
+    {
+        return {initialVx, initialVy - Gravity::EARTH_GRAVITY * timeOfFlight};
+    }
+
+    double velocityMagnitude(double vx, double vy)
+    {
+        return std::sqrt(squaredMagnitude(vx, vy));
+    }
+
+    double maximumHeight(double initialVy, double launchHeight)
+    {
+        return launchHeight + initialVy * initialVy / (2 * Gravity::EARTH_GRAVITY);
+    }
+}
+
+namespace sim
+{
+    void computeAccel(const ParticleBatch& batch, double G, std::vector<double>& acceleration,
+                      double softening)
+    {
+        const double softeningSquared = checkedSofteningSquared(softening);
+        const auto count = batch.batchSize();
+        acceleration.resize(3 * count);
+        computeAccelerations(count, G, softeningSquared, MasslessSources::Skip,
+            [&](std::size_t i) { return batch.position(ParticleId{i}); },
+            [&](std::size_t i) { return batch.mass(ParticleId{i}); },
+            [&](std::size_t i, const std::array<double, 3>& value)
+            {
+                std::copy(value.begin(), value.end(), acceleration.begin() + 3 * i);
+            });
+    }
+
+    template <class Real>
+    void ode_n_body_first_order(std::span<const Real> state, std::size_t count, Real G,
+                               std::span<const Real> masses, std::span<Real> dxdt, Real softening)
+    {
+        if (masses.size() != count || state.size() / 6 != count || state.size() % 6 != 0 ||
+            dxdt.size() != state.size())
+            throw std::invalid_argument("Invalid N-body buffer sizes.");
+
+        const Real softeningSquared = checkedSofteningSquared(softening);
+        const auto velocity = state.subspan(3 * count);
+        auto acceleration = dxdt.subspan(3 * count);
+        std::copy(velocity.begin(), velocity.end(), dxdt.begin());
+
+        computeAccelerations(count, G, softeningSquared, MasslessSources::Skip,
+            [&](std::size_t i)
+            {
+                return std::array<Real, 3>{state[3 * i], state[3 * i + 1], state[3 * i + 2]};
+            },
+            [&](std::size_t i) { return masses[i]; },
+            [&](std::size_t i, const std::array<Real, 3>& value)
+            {
+                std::copy(value.begin(), value.end(), acceleration.begin() + 3 * i);
+            });
+    }
+
+    template void ode_n_body_first_order<float>(
+        std::span<const float>, std::size_t, float, std::span<const float>, std::span<float>, float);
+
+    template void ode_n_body_first_order<double>(
+        std::span<const double>, std::size_t, double, std::span<const double>, std::span<double>, double);
+}

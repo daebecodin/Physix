@@ -10,8 +10,9 @@
 class Integrator
 {
 
+    public:
+
     private:
 
-    public:
         
-}
+};

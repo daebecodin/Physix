@@ -37,3 +37,40 @@ ParticleId ParticleBatch::add(const ParticleInitialConditions& p)
 
     return ParticleId{index};
 }
+
+/*
+ * 
+ */
+double ParticleBatch::mass(const ParticleId& pId) const
+{
+    return masses_.at(pId.index);
+}
+
+/*
+ * 
+ */
+std::array<double, 3> ParticleBatch::position(const ParticleId& pId) const
+{
+    std::array<double, 3> pos_arr {};
+    pos_arr[0] = x_.at(pId.index);
+    pos_arr[1] = y_.at(pId.index);
+    pos_arr[2] = z_.at(pId.index);
+
+    return pos_arr;
+}
+
+/*
+ * 
+ */
+std::array<double, 3> ParticleBatch::velocity(const ParticleId& pId) const
+{
+    std::array<double, 3> vel_arr {};
+
+    vel_arr[0] = vx_.at(pId.index);
+    vel_arr[1] = vy_.at(pId.index);
+    vel_arr[2] = vz_.at(pId.index);
+    return vel_arr;
+}
+
+
+

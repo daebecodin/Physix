@@ -11,13 +11,16 @@ namespace sim
                 std::size_t N,
                 Real G,
                 std::span<const Real> masses,
-                std::span<Real> dxdt
+                std::span<Real> dxdt,
+                Real softening
                 )
         {
             if (masses.size() != N || state.size() / 6 != N || state.size() % 6 != 0 ||
                 dxdt.size() != state.size())
                 throw std::invalid_argument("Invalid N-body buffer sizes.");
 
+            if (!std::isfinite(softening) || softening < 0)
+                throw std::invalid_argument("Invalid gravity softening.");
             Real x, y, z;
             Real dx, dy, dz;
             Real ax, ay, az;
@@ -73,7 +76,10 @@ namespace sim
                     dz = z - state[k * 3 + 2];
 
                     // relative distances between 2 planets
-                    dist2 = (dx * dx) + (dy * dy) + (dz * dz);
+                    dist2 = (dx * dx) + (dy * dy) + (dz * dz) + softening*softening;
+                    if (dist2 == Real{})
+                        throw std::invalid_argument(
+                            "Two particles occupy the same position. Separate them before running point-mass gravity.");
                     dist3 = std::sqrt(dist2) * dist2;
 
                     // use distance to find gravitational acceleration components of the target body
@@ -94,7 +100,7 @@ namespace sim
 };
 
 template void sim::ode_n_body_first_order<float>(
-        std::span<const float>, std::size_t, float, std::span<const float>, std::span<float>);
+        std::span<const float>, std::size_t, float, std::span<const float>, std::span<float>, float);
 
 template void sim::ode_n_body_first_order<double>(
-        std::span<const double>, std::size_t, double, std::span<const double>, std::span<double>);
+        std::span<const double>, std::size_t, double, std::span<const double>, std::span<double>, double);

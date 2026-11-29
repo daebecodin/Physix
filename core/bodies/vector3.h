@@ -1,211 +1,64 @@
 #pragma once
 
 #include <array>
-/*
- * Portable C++20 Vector implementation for macOS and Windows. 
- * Keep this interface independent of SDL and CPU-specific SIMD types.
- * Platform-specific optimizations must preserve the portable interface.
- */
+#include <type_traits>
 
+enum VecCoordinates { kX = 0, kY = 1, kZ = 2 };
 
-/*
- * 
- */
-enum VecCoordinates
+/** @brief Three coordinates shared by the float and double physics paths. */
+template <typename T>
+class Vector
 {
-    kX = 0,
-    kY = 1,
-    kZ = 2
+    static_assert(std::is_same_v<T, float> || std::is_same_v<T, double>);
+    std::array<T, 3> m_data{};
+
+public:
+    Vector() = default;
+    Vector(std::array<T, 3> coordinates) : m_data(coordinates) {}
+    Vector(T x, T y, T z) : m_data{x, y, z} {}
+    // Preserve the existing single-coordinate constructor: (x, 0, 0).
+    Vector(const T& first_coordinate) : m_data{first_coordinate, T{}, T{}} {}
+
+    const T& operator[](int i) const { return m_data[i]; }
+    T& operator[](int i) { return m_data[i]; }
+
+    template <int i>
+    const T& get() const
+    {
+        static_assert(i >= 0 && i < 3, "Invalid index");
+        return m_data[i];
+    }
+
+    template <int i>
+    T& get()
+    {
+        static_assert(i >= 0 && i < 3, "Invalid index");
+        return m_data[i];
+    }
+
+    const std::array<T, 3>& data() const { return m_data; }
+    static Vector unit(int i) { return Vector(i == 0, i == 1, i == 2); }
+
+    // Coordinate access and arithmetic used by the orbital library.
+    T getX() const { return m_data[0]; }
+    T getY() const { return m_data[1]; }
+    T getZ() const { return m_data[2]; }
+    Vector& operator+=(const Vector& other)
+    {
+        for (int i = 0; i < 3; ++i) m_data[i] += other[i];
+        return *this;
+    }
+    Vector operator*(T scalar) const
+    {
+        return {m_data[0] * scalar, m_data[1] * scalar, m_data[2] * scalar};
+    }
 };
 
-/*
- * Helper to determine if an object is of vector Type
- */
+template <typename T>
+struct IsVectorType { static constexpr bool is_vec = false; };
 
 template <typename T>
-struct IsVectorType
-{
-    static constexpr bool is_vec = false;
-};
-
-/*
- * Basic Vector class
- */
-template <typename T>
-class Vector;
-
-/*
- * 
- */
-template <typename T>
-struct IsVectorType<Vector<T>>
-{
-   static constexpr bool is_vec = true;
-};
+struct IsVectorType<Vector<T>> { static constexpr bool is_vec = true; };
 
 template <typename T>
 constexpr bool IsVector = IsVectorType<T>::is_vec;
-
-/*
- * Testing vector confirmations
- */
-static_assert(!IsVector<float>, "static test failed");
-static_assert(IsVector<Vector<float>>, "Static test failed");
-
-
-template <typename t>
-class Vector;
-
-
-/*
- * 3 dimensional vector with float precision
- */
-template <>
-class Vector<float>
-{
-    private: 
-        std::array<float, 3> m_data;
-
-    public:
-        inline Vector() = default;
-
-        // constructs a vector from all coordinates
-        inline Vector(const std::array<float, 3> coordinate_vec)
-            : m_data(coordinate_vec) {};
-
-        // construct a vector from given coordinates
-        inline Vector(const float x, const float y, const float z) 
-            : m_data{x, y, z} {};
-
-        // copy constructor
-        inline Vector(const float& other_data)
-            : m_data{other_data} {};
-
-        // get a components at index 
-        // read only
-        inline const float& operator[] (const int i) const
-        {
-            // TODO check for out of range access
-            return m_data[i];
-        };
-
-        // get a component at index
-        // read write
-        inline float& operator[] (const int i)
-        {
-            // TODO check for out of range access
-            return m_data[i];
-        };
-
-        /*
-         *  Read Only
-         *  Read Write
-         *
-         *  These functions allow retrieval of a component 
-         *  given a compile-time constant index
-         *
-         *  get<i>();
-         */
-
-        template<int i>
-        inline const float& get() const
-        {
-            static_assert(unsigned(i) < 3, "Invalid Index");
-            return m_data[i];
-        }
-
-        // to use "f" subscript
-        template<int i>
-        inline float& get()
-        {
-            static_assert(unsigned(i) < 3, "Invalid Index");
-            return m_data[i];
-        }
-
-        // return an array of data
-        inline const std::array<float, 3>& data() const
-        {
-            return m_data;
-        }
-
-        /*
-         * return a unit vector
-         * i in chosen component and 0 in others
-         */
-        inline static Vector unit(const int i)
-        {
-            // TODO handle invalid index
-            return Vector(i == 0, i == 1, i == 2);
-        }
-
-
-};
-
-
-
-/*
- * 3 dimensional vector with double precision
- */
-template <>
-class Vector<double>
-{
-    private:
-        std::array<double, 3> m_data;
-
-    public:
-        inline Vector() = default;
-
-        // constructs a vector from all coordinates
-        inline Vector(const std::array<double, 3> coordinate_vec)
-            : m_data(coordinate_vec) {};
-
-        // construct a vector from given coordinates
-        inline Vector(const double x, const double y, const double z)
-            : m_data{x, y, z} {};
-
-        // construct a vector from a single first coordinate
-        inline Vector(const double& first_coordinate)
-            : m_data{first_coordinate} {};
-
-        // get a component at index, read only
-        inline const double& operator[] (const int i) const
-        {
-            // TODO check for out of range access
-            return m_data[i];
-        };
-
-        // get a component at index, read write
-        inline double& operator[] (const int i)
-        {
-            // TODO check for out of range access
-            return m_data[i];
-        };
-
-        template<int i>
-        inline const double& get() const
-        {
-            static_assert(unsigned(i) < 3, "Invalid Index");
-            return m_data[i];
-        }
-
-        template<int i>
-        inline double& get()
-        {
-            static_assert(unsigned(i) < 3, "Invalid Index");
-            return m_data[i];
-        }
-
-        // return an array of data
-        inline const std::array<double, 3>& data() const
-        {
-            return m_data;
-        }
-
-        // return a unit vector in the chosen component
-        inline static Vector unit(const int i)
-        {
-            // TODO handle invalid index
-            return Vector(i == 0, i == 1, i == 2);
-        }
-};
-

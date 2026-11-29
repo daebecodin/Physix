@@ -13,16 +13,8 @@ namespace sim
                 std::size_t N,
                 Real G,
                 std::span<const Real> masses,
-                std::span<Real> dxdt
+                std::span<Real> dxdt,
+                Real softening = Real{}
                 );
 
-    template <class Real>
-        void calculate_accelerations(
-                std::span<const Real> pos,
-                std::span<const Real> vel,
-                Real G,
-                std::span<const Real> masses,
-                std::span<const Real> radii,
-                std::span<Real> acc
-        );
 };

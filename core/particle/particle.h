@@ -1,4 +1,7 @@
 #pragma once
+#include <iostream>
+#include <cstdio>
+#include <format>
 
 /*
  * Storage class owning state for all related particles
@@ -46,7 +49,15 @@ class ParticleBatch
         explicit ParticleBatch(std::string name);
 
         ParticleId add(const ParticleInitialConditions& p);
+
+        double mass(const ParticleId& pId) const;
+
+        std::array<double, 3> position(const ParticleId& pId) const;
+
+        std::array<double, 3> velocity(const ParticleId& pId) const;
+
         std::size_t batchSize() const;
+
 
     private:
         std::string batchName_;
@@ -57,3 +68,12 @@ class ParticleBatch
         std::vector<double> masses_;
         std::vector<double> radii_;
 };
+
+inline void print(std::array<double, 3> vec)
+{
+    std::fputs(std::format("[{}, {}, {}]\n", vec[0], vec[1], vec[2]).c_str(), stdout);
+}
+
+
+
+

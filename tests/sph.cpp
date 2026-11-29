@@ -21,8 +21,38 @@ double energy(const std::vector<Particle>& p) {
     return result;
 }
 
+void check_tree() {
+    Options options;
+    options.gravitational_constant = 1;
+    std::vector<Particle> grains;
+    for (int i = 0; i < 512; ++i) {
+        Particle p;
+        p.position = {0.2*(i%8), 0.2*((i/8)%8), 0.2*(i/64)};
+        p.mass = 0.001*(1+i%3);
+        p.velocity = {0.01*(i%7), 0, 0};
+        p.grain_radius = 0.101;
+        p.fluid = false;
+        grains.push_back(p);
+    }
+    const auto direct = Solver(options).evaluate(grains);
+    options.tree_threshold = 0;
+    const auto tree = Solver(options).evaluate(grains);
+    Vec force{};
+    double error = 0, norm = 0;
+    for (std::size_t i = 0; i < grains.size(); ++i) {
+        force += tree.acceleration[i]*grains[i].mass;
+        const auto difference = detail::difference(tree.acceleration[i], direct.acceleration[i]);
+        error += detail::dot(difference, difference);
+        norm += detail::dot(direct.acceleration[i], direct.acceleration[i]);
+    }
+    require(std::sqrt(error/norm) < 0.03, "Tree force accuracy");
+    require(detail::dot(force,force) < 1e-24, "Tree momentum balance");
+    near(tree.suggested_dt, direct.suggested_dt, 1e-14, "Dense grain contact limit");
+}
+
 int main() {
     try {
+        check_tree();
         Options options; options.gravitational_constant = 0;
         Solver solver(options);
         // Independent spherical volume integral checks 3D kernel normalization.

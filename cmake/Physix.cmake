@@ -44,8 +44,6 @@ endif()
 
 if(NOT TARGET physix)
     add_library(physix STATIC
-        "${PHYSIX_ROOT}/src/orbital/simulation.cpp"
-        "${PHYSIX_ROOT}/src/projectile/input.cpp"
         "${PHYSIX_ROOT}/core/particle/particle.cpp"
         "${PHYSIX_ROOT}/core/physics/physix_math.cpp"
     )

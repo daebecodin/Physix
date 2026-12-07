@@ -13,6 +13,7 @@
  * 5. particle type
  * 6. primary body
  * 7. name
+ * 8. batch
  *
  *
  * Functions
@@ -23,8 +24,10 @@
  */
 
 #include <array>
+#include <unordered_map>
 #include <vector>
 #include <string>
+#include <map>
 
 struct ParticleInitialConditions
 {
@@ -65,11 +68,13 @@ class ParticleBatch
     private:
         std::string batchName_;
         std::vector<std::string> names_;
-        // kv container for names and ids
         std::vector<double> x_, y_, z_;
         std::vector<double> vx_, vy_, vz_;
         std::vector<double> masses_;
         std::vector<double> radii_;
+        std::unordered_map<std::size_t, std::size_t> batch_;
+        std::size_t next_particle_;
+
 };
 
 inline void print(std::array<double, 3> vec)

@@ -11,7 +11,7 @@ ParticleBatch::ParticleBatch(std::string name)
 
 /* 
  * when adding a particle,
- * the current size of the batch is reserved as its index
+ * its index is valued at the current size of the batch
  *
  * we append one value to each field array
  * then the function returns the index at which the particle is to be placed

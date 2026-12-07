@@ -1,5 +1,6 @@
-/*
- * Type-Safe dimensional analysis 
+/**
+ * @file
+ * @brief Placeholder for type-safe dimensional analysis.
  */
 
 

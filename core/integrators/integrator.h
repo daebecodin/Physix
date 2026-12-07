@@ -1,10 +1,13 @@
-/* Physix Integrator base class
+/**
+ * @file
+ * @brief Placeholder for the common integration interface.
+ */
+
+/**
+ * @brief Placeholder for the Physix integrator base class.
  *
- * Features
- * 1. The integrator takes input from the command line
- * 2. The integrator periodically stores output to either hdf5 or to file
- * 3. The integrator supports restarting simulations
- * 
+ * Planned features include reading command-line input, periodically writing
+ * output to HDF5 or another file format, and restarting simulations.
  */
 
 class Integrator

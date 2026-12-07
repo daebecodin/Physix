@@ -1,3 +1,8 @@
+/**
+ * @file
+ * @brief Particle batch storage, insertion, and ID lookup.
+ */
+
 #include "particle.h"
 #include <string>
 #include <utility>
@@ -9,17 +14,9 @@ ParticleBatch::ParticleBatch(std::string name)
         return masses_.size();
     }
 
-/* 
- * when adding a particle,
- * its index is valued at the current size of the batch
- *
- * we append one value to each field array
- * then the function returns the index at which the particle is to be placed
- *
- * every vector must have the same size once an array particle is added
- */
 ParticleId ParticleBatch::add(const ParticleInitialConditions& p)
 {
+    // Appending places each field of the new particle at this slot.
     const std::size_t index = masses_.size();
 
     names_.push_back(p.name); 
@@ -35,22 +32,20 @@ ParticleId ParticleBatch::add(const ParticleInitialConditions& p)
     masses_.push_back(p.mass);
     radii_.push_back(p.radius);
 
-    return ParticleId{index};
+    const std::size_t id = next_particle_;
+    // Register the ID against the slot where the particle's fields are stored.
+    batch_.emplace(id, index);
+    ++next_particle_;
+
+    return ParticleId{id};
 }
 
-/*
- * returns the mass of a single particle
- * given its index
- */
 double ParticleBatch::mass(const ParticleId& pId) const
 {
-    return masses_.at(pId.index);
+    const std::size_t slot = slotFor(pId);
+    return masses_.at(slot);
 }
 
-/*
- * returns an array of the position components of a single particle
- * given its index
- */
 std::array<double, 3> ParticleBatch::position(const ParticleId& pId) const
 {
     std::array<double, 3> pos_arr {};
@@ -61,10 +56,6 @@ std::array<double, 3> ParticleBatch::position(const ParticleId& pId) const
     return pos_arr;
 }
 
-/*
- * returns an array of the velocity components of a single particle
- * given its index
- */
 std::array<double, 3> ParticleBatch::velocity(const ParticleId& pId) const
 {
     std::array<double, 3> vel_arr {};
@@ -75,23 +66,25 @@ std::array<double, 3> ParticleBatch::velocity(const ParticleId& pId) const
     return vel_arr;
 }
 
-/*
- * updates the state of a single particle in the batch
- * the particles is selected by its index and supplied by the pos and vel arrays
- */
 void ParticleBatch::setState(const ParticleId& id, const std::array<double, 3>& pos, const std::array<double, 3>& vel)
 {
     const std::size_t idx = id.index;
 
-    // write to position vector
+    // Write the position components.
     x_.at(idx) = pos[0];
     y_.at(idx) = (pos[1]);
     z_.at(idx) = (pos[2]);
 
-    // write to velocity vector
+    // Write the velocity components.
     vx_.at(idx) = (vel[0]);
     vy_.at(idx) = (vel[1]);
     vz_.at(idx) = (vel[2]);
+
+}
+
+std::size_t ParticleBatch::slotFor(const ParticleId& pId) const
+{
+    return batch_.at(pId.index);
 
 
 }

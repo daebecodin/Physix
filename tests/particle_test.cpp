@@ -1,9 +1,18 @@
+/**
+ * @file
+ * @brief Particle batch construction and insertion checks.
+ */
+
 #include "particle.h"
 #include <iostream>
 #include <cassert>
 
 using namespace std;
 
+/**
+ * @brief Exercises batch creation, particle insertion, and ID assignment.
+ * @return Zero when the checks complete successfully.
+ */
 int main() 
 {
     cout << "initializing batch" << '\n';

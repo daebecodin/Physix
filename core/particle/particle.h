@@ -1,27 +1,12 @@
 #pragma once
+
+/**
+ * @file
+ * @brief Particle initialization data, IDs, and batch access.
+ */
+
 #include <cstdio>
 #include <format>
-
-/*
- * Storage class owning state for all related particles
- *
- * Fields
- * 1. mass
- * 2. position
- * 3. velocity
- * 4. radius
- * 5. particle type
- * 6. primary body
- * 7. name
- * 8. batch
- *
- *
- * Functions
- * add()
- * - creating a particle from initial conditions
- *
- *
- */
 
 #include <array>
 #include <unordered_map>
@@ -29,6 +14,7 @@
 #include <string>
 #include <map>
 
+/** @brief Initial properties used to create a particle. */
 struct ParticleInitialConditions
 {
     std::string name;
@@ -38,30 +24,73 @@ struct ParticleInitialConditions
     std::array<double, 3> velocity {};
 };
 
+/** @brief Identifies a particle within its batch. */
 struct ParticleId
 {
-    // maybe a concrete size  from std
+    /// ID value issued by the batch.
     std::size_t index {};
 };
 
+/**
+ * @brief Owns the state of a batch of particles.
+ * @details Each particle's fields are stored at the same slot across the vectors.
+ */
 class ParticleBatch
 {
     public:
+        /**
+         * @brief Creates an empty particle batch.
+         * @param name Name of the batch.
+         */
         explicit ParticleBatch(std::string name);
 
+        /**
+         * @brief Adds a particle to the batch.
+         * @param p Initial conditions for the new particle.
+         * @return The ID assigned to the particle within this batch.
+         */
         ParticleId add(const ParticleInitialConditions& p);
 
+        /**
+         * @brief Reads a particle's mass.
+         * @param pId ID of the particle to read.
+         * @return The mass supplied when the particle was added.
+         * @throws std::out_of_range If the ID is unknown.
+         */
         double mass(const ParticleId& pId) const;
 
+        /**
+         * @brief Reads a particle's current position.
+         * @param pId ID of the particle to read.
+         * @return The x, y, and z coordinates, in that order.
+         * @throws std::out_of_range If the ID is out of range.
+         */
         std::array<double, 3> position(const ParticleId& pId) const;
 
+        /**
+         * @brief Reads a particle's current velocity.
+         * @param pId ID of the particle to read.
+         * @return The x, y, and z velocity components, in that order.
+         * @throws std::out_of_range If the ID is out of range.
+         */
         std::array<double, 3> velocity(const ParticleId& pId) const;
 
+        /**
+         * @brief Updates an existing particle's position and velocity.
+         * @param id ID of the particle to update.
+         * @param pos New x, y, and z coordinates.
+         * @param vel New x, y, and z velocity components.
+         * @throws std::out_of_range If the ID is out of range.
+         */
         void setState(const ParticleId& id, const std::array<double, 3>& pos, const std::array<double, 3>& vel);
 
         // set position
         // set velocity
 
+        /**
+         * @brief Reports the size of the batch.
+         * @return The number of stored particles, or zero for an empty batch.
+         */
         std::size_t batchSize() const;
 
 
@@ -73,10 +102,22 @@ class ParticleBatch
         std::vector<double> masses_;
         std::vector<double> radii_;
         std::unordered_map<std::size_t, std::size_t> batch_;
-        std::size_t next_particle_;
+        std::size_t next_particle_ {};
+
+        /**
+         * @brief Looks up a particle's storage slot by ID.
+         * @param pId ID of the particle to look up.
+         * @return The index of the particle's entries in the field vectors.
+         * @throws std::out_of_range If the ID is unknown.
+         */
+        std::size_t slotFor(const ParticleId& pId) const;
 
 };
 
+/**
+ * @brief Prints a three-component vector to standard output.
+ * @param vec Components to print in x, y, z order.
+ */
 inline void print(std::array<double, 3> vec)
 {
     std::fputs(std::format("[{}, {}, {}]\n", vec[0], vec[1], vec[2]).c_str(), stdout);

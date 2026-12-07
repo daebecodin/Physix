@@ -1,8 +1,18 @@
+/**
+ * @file
+ * @brief Compatibility checks for the supported vector types.
+ */
+
 #include "bodies/vector3.h"
 #include "vec3.h"
 #include <stdexcept>
 #include <type_traits>
 
+/**
+ * @brief Checks construction, component access, and arithmetic for a vector type.
+ * @tparam T Component type under test.
+ * @throws std::runtime_error If the vector results differ from the expected values.
+ */
 template <class T>
 void check_vector()
 {
@@ -17,6 +27,10 @@ void check_vector()
         throw std::runtime_error("Vector compatibility regression");
 }
 
+/**
+ * @brief Runs the vector compatibility checks for float and double.
+ * @return Zero when the checks complete successfully.
+ */
 int main()
 {
     static_assert(std::is_same_v<Vec3, Vector<double>>);

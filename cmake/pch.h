@@ -1,7 +1,6 @@
-/*
- * pch.h - Precompiled Header
- *
- * Standard library headers actually used in this project.
+/**
+ * @file
+ * @brief Standard library includes for the Physix precompiled header.
  */
 
 #ifndef PHYSIX_PCH_H

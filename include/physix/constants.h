@@ -1,7 +1,11 @@
 #pragma once
 
+/**
+ * @file
+ * @brief Mass, distance, and gravity constants in SI units.
+ */
 
-
+/** @brief Reference masses of the Sun and planets in kilograms. */
 namespace Physix::Masses{
 
     inline constexpr double SUN_MASS = 1.9884e30; // kg
@@ -15,6 +19,7 @@ namespace Physix::Masses{
     inline constexpr double NEPTUNE_MASS = 1.02e26;
 }
 
+/** @brief Reference orbital distances from the Sun in meters. */
 namespace Physix::Distances {
 
     inline constexpr double MERCURY_ORBITAL_DISTANCE = 5.79e10;
@@ -27,9 +32,12 @@ namespace Physix::Distances {
     inline constexpr double NEPTUNE_ORBITAL_DISTANCE = 4.515e12;
 }
 
+/** @brief Constants used by the gravity calculations. */
 namespace Physix::GravitationalForces {
 
+    /// Universal gravitational constant in cubic meters per kilogram per second squared.
     inline constexpr double UNIVERSAL_GRAVITY = 6.67430e-11;
+    /// Earth surface gravity used by the projectile model, in meters per second squared.
     constexpr double EARTH_GRAVITY = 9.8;
 }
 

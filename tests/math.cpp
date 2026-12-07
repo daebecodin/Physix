@@ -1,3 +1,8 @@
+/**
+ * @file
+ * @brief Regression checks for gravity, orbital, and projectile calculations.
+ */
+
 #include "physix_math.h"
 #include "constants.h"
 #include "particle.h"
@@ -9,6 +14,10 @@
 #include <stdexcept>
 #include <vector>
 
+/**
+ * @brief Checks numerical results across the batch and packed-state solvers.
+ * @return Zero when the regression checks complete successfully.
+ */
 int main()
 {
     constexpr double G = 4 * std::numbers::pi * std::numbers::pi;

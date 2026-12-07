@@ -1,6 +1,6 @@
-/*
- * Initialize a system with varying precision though the class template Real
- * 
+/**
+ * @file
+ * @brief N-body system state and time stepping.
  */
 #pragma once
 #include <algorithm>
@@ -14,27 +14,86 @@
 #include "physics/nbody.h"
 #include <particle.h>
 
+/**
+ * @brief Owns the packed position and velocity state used by the N-body step.
+ * @tparam Real Scalar type used for the packed state and time.
+ */
 template <class Real>
 class System
 {
     public:
         using real_type = Real; // precision type to be used in the simulation
 
+        /**
+         * @brief Creates a fixed-size packed system with zero-initialized state.
+         * @param N Number of bodies in the packed state.
+         * @param G Gravitational constant used by the step.
+         * @param C Speed of light to store with the system.
+         */
         System(std::size_t N, Real G, Real C);
+
+        /**
+         * @brief Initializes the packed state from an N-body problem.
+         * @param problem Initial body states, gravity, and start time.
+         */
         explicit System(const Problem<Real>& problem);
 
+        /**
+         * @brief Replaces the packed state values for all bodies.
+         * @param pos Positions as one xyz triple per body.
+         * @param vel Velocities as one xyz triple per body.
+         * @param m One mass per body.
+         * @param r One radius per body.
+         * @throws std::invalid_argument If a buffer has the wrong length.
+         */
         void set_state(const std::vector<Real>& pos,
                        const std::vector<Real>& vel,
                        const std::vector<Real>& m,
                        const std::vector<Real>& r);
+        /**
+         * @brief Advances the packed state and clock by one forward Euler step.
+         * @param dt Duration of the step.
+         * @throws std::invalid_argument If a nonzero-mass source overlaps another body.
+         */
         void step(Real dt);
+
+        /**
+         * @brief Sets the gravitational constant used by later steps.
+         * @param gravity Finite, nonnegative gravitational constant.
+         * @throws std::invalid_argument If gravity is negative or nonfinite.
+         */
         void set_gravity(Real gravity);
 
+        /**
+         * @brief Reads the current simulation time.
+         * @return The start time plus the elapsed steps.
+         */
         Real time() const;
+
+        /**
+         * @brief Reads the count of bodies used by the packed solver.
+         * @return The body count established at construction.
+         */
         std::size_t size() const;
+
+        /**
+         * @brief Borrows the current packed positions.
+         * @return A read-only view of one xyz position triple per body.
+         */
         std::span<const Real> positions() const;
+
+        /**
+         * @brief Borrows the current packed velocities.
+         * @return A read-only view of one xyz velocity triple per body.
+         */
         std::span<const Real> velocities() const;
 
+        /**
+         * @brief Adds a particle to the owned ParticleBatch.
+         * @param p Initial conditions for the particle.
+         * @return The ID assigned by the batch.
+         * @note The packed state used by step() is populated separately via set_state() or Problem.
+         */
         ParticleId add(const ParticleInitialConditions& p);
 
     private:

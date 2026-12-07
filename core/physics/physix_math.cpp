@@ -1,3 +1,8 @@
+/**
+ * @file
+ * @brief Implementations of the gravity, orbital, and projectile calculations.
+ */
+
 #include "physix_math.h"
 #include "constants.h"
 #include "particle.h"
@@ -13,18 +18,40 @@ namespace Gravity = Physix::GravitationalForces;
 
 namespace
 {
+    /**
+     * @brief Computes the squared Euclidean magnitude of a vector.
+     * @tparam Real Component type.
+     * @param x First component.
+     * @param y Second component.
+     * @param z Third component, zero for a two-dimensional vector.
+     * @return The sum of the squared components.
+     */
     template <class Real>
     Real squaredMagnitude(Real x, Real y, Real z = Real{})
     {
         return x * x + y * y + z * z;
     }
 
+    /**
+     * @brief Evaluates the scalar inverse-square law.
+     * @tparam Real Scalar type used in the calculation.
+     * @param strength Gravitational constant times source mass.
+     * @param distanceSquared Squared separation, including any softening term.
+     * @return The acceleration magnitude for the given strength and separation.
+     */
     template <class Real>
     Real inverseSquareAcceleration(Real strength, Real distanceSquared)
     {
         return strength / distanceSquared;
     }
 
+    /**
+     * @brief Validates and squares the gravity softening length.
+     * @tparam Real Scalar type used for the length.
+     * @param softening Finite, nonnegative length.
+     * @return The squared softening length.
+     * @throws std::invalid_argument If softening is negative or nonfinite.
+     */
     template <class Real>
     Real checkedSofteningSquared(Real softening)
     {
@@ -33,12 +60,32 @@ namespace
         return softening * softening;
     }
 
+    /**
+     * @brief Scales a displacement along its direction.
+     * @tparam Real Scalar type used in the calculation.
+     * @param magnitude Multiplier applied to the scaled displacement.
+     * @param x Displacement along x.
+     * @param y Displacement along y.
+     * @param z Displacement along z.
+     * @param distance Positive divisor, which can include softening.
+     * @return The three scaled components in xyz order.
+     */
     template <class Real>
     std::array<Real, 3> scaledDirection(Real magnitude, Real x, Real y, Real z, Real distance)
     {
         return {magnitude * x / distance, magnitude * y / distance, magnitude * z / distance};
     }
 
+    /**
+     * @brief Computes the acceleration of a target due to one point mass.
+     * @tparam Real Scalar type used in the calculation.
+     * @param target Position of the body being accelerated.
+     * @param source Position of the attracting body.
+     * @param strength Gravitational constant times source mass.
+     * @param softeningSquared Term added to the squared separation.
+     * @return The xyz acceleration components pointing along the displacement to the source.
+     * @throws std::invalid_argument If the softened squared separation is zero.
+     */
     template <class Real>
     std::array<Real, 3> pointMassAcceleration(const std::array<Real, 3>& target,
                                              const std::array<Real, 3>& source,
@@ -55,9 +102,24 @@ namespace
         return scaledDirection(magnitude, dx, dy, dz, std::sqrt(distanceSquared));
     }
 
+    /** @brief Selects whether zero-mass sources are evaluated during pair calculations. */
     enum class MasslessSources { Include, Skip };
 
-    // Read each caller's storage through accessors, without repacking it.
+    /**
+     * @brief Sums pairwise accelerations using the caller's storage accessors.
+     * @tparam Real Scalar type used for positions, masses, and acceleration.
+     * @tparam PositionAt Callable that reads a position by slot.
+     * @tparam MassAt Callable that reads a mass by slot.
+     * @tparam Store Callable that writes an acceleration by slot.
+     * @param count Number of bodies to process.
+     * @param G Gravitational constant.
+     * @param softeningSquared Term added to each squared separation.
+     * @param masslessSources Whether to skip zero-mass sources.
+     * @param positionAt Reads the xyz position at a given slot.
+     * @param massAt Reads the mass at a given slot.
+     * @param store Receives the final xyz acceleration for each slot.
+     * @throws std::invalid_argument If an evaluated pair has zero softened separation.
+     */
     template <class Real, class PositionAt, class MassAt, class Store>
     void computeAccelerations(std::size_t count, Real G, Real softeningSquared,
                               MasslessSources masslessSources,

@@ -15,3 +15,7 @@ if(BUILD_TESTING)
     physix_add_executable(math_tests SOURCES tests/math.cpp)
     add_test(NAME math COMMAND math_tests)
 endif()
+
+find_package(Matplot++ CONFIG REQUIRED)
+physix_add_executable(initial_positions SOURCES demos/initial_positions.cpp)
+target_link_libraries(initial_positions PRIVATE Matplot++::matplot)

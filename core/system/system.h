@@ -14,6 +14,13 @@
 #include "physics/nbody.h"
 #include <particle.h>
 
+struct PositionSnapshot
+{
+    std::vector<double> x {};
+    std::vector<double> y {};
+    std::vector<double> z {};
+};
+
 /**
  * @brief Owns the packed position and velocity state used by the N-body step.
  * @tparam Real Scalar type used for the packed state and time.
@@ -47,9 +54,9 @@ class System
          * @throws std::invalid_argument If a buffer has the wrong length.
          */
         void set_state(const std::vector<Real>& pos,
-                       const std::vector<Real>& vel,
-                       const std::vector<Real>& m,
-                       const std::vector<Real>& r);
+                const std::vector<Real>& vel,
+                const std::vector<Real>& m,
+                const std::vector<Real>& r);
         /**
          * @brief Advances the packed state and clock by one forward Euler step.
          * @param dt Duration of the step.
@@ -103,6 +110,13 @@ class System
         std::span<const double> y() const;
         std::span<const double> z() const;
 
+        /*
+         * 
+         */
+        PositionSnapshot snapshotPositions() const;
+
+
+
     private:
         std::size_t N_;
         Real G_; // gravity constant
@@ -116,28 +130,23 @@ class System
 
         ParticleBatch particles;
 
-inline void print(std::span<double, 3> vec)
-{
-    std::fputs(std::format("[{}, {}, {}]\n", vec[0], vec[1], vec[2]).c_str(), stdout);
-}
+
 };
 
-
-
-template <class Real>
+    template <class Real>
 inline System<Real>::System(std::size_t N, Real G, Real C)
     : N_(N),
-      G_(G),
-      C_(C),
-      t_(static_cast<Real>(0)),
-      state_(6 * N),
-      derivatives_(6 * N),
-      mass_(N),
-      radius_(N),
-      particles("System")
+    G_(G),
+    C_(C),
+    t_(static_cast<Real>(0)),
+    state_(6 * N),
+    derivatives_(6 * N),
+    mass_(N),
+    radius_(N),
+    particles("System")
 {}
 
-template <class Real>
+    template <class Real>
 inline System<Real>::System(const Problem<Real>& problem)
     : System(problem.bodies.size(), problem.G, Real{})
 {
@@ -151,11 +160,11 @@ inline System<Real>::System(const Problem<Real>& problem)
     }
 }
 
-template <class Real>
+    template <class Real>
 inline void System<Real>::set_state(const std::vector<Real>& pos,
-                                    const std::vector<Real>& vel,
-                                    const std::vector<Real>& m,
-                                    const std::vector<Real>& r)
+        const std::vector<Real>& vel,
+        const std::vector<Real>& m,
+        const std::vector<Real>& r)
 {
     if (pos.size() != 3 * N_ || vel.size() != 3 * N_ || m.size() != N_ || r.size() != N_)
         throw std::invalid_argument("Invalid system state sizes.");
@@ -166,7 +175,7 @@ inline void System<Real>::set_state(const std::vector<Real>& pos,
     radius_ = r;
 }
 
-template <class Real>
+    template <class Real>
 inline void System<Real>::step(Real dt)
 {
     sim::ode_n_body_first_order<Real>(state_, N_, G_, mass_, derivatives_);
@@ -174,7 +183,7 @@ inline void System<Real>::step(Real dt)
     t_ += dt;
 }
 
-template <class Real>
+    template <class Real>
 inline void System<Real>::set_gravity(Real gravity)
 {
     if (!std::isfinite(gravity) || gravity < 0)
@@ -206,7 +215,7 @@ inline std::span<const Real> System<Real>::velocities() const
     return std::span<const Real>(state_).subspan(3 * N_);
 }
 
-template <class Real>
+    template <class Real>
 inline ParticleId System<Real>::add(const ParticleInitialConditions& p)
 {
     return particles.add(p);
@@ -230,4 +239,16 @@ inline std::span<const double> System<Real>::z() const
     return particles.z();
 }
 
+template <class Real>
+inline PositionSnapshot System<Real>::snapshotPositions() const
+{
+    PositionSnapshot snapshot;
+    const auto snap_x = x();
+    snapshot.x.assign(snap_x.begin(), snap_x.end());
+    const auto snap_y = y();
+    snapshot.y.assign(snap_y.begin(), snap_y.end());
+    const auto snap_z = z();
+    snapshot.z.assign(snap_z.begin(), snap_z.end());
 
+    return snapshot;
+}

@@ -65,6 +65,47 @@ int main()
     assert(system_z[1] == p2.position[2]);
     cout << "PASSED\n";
 
+    cout << "\nsnapshot test\n";
+    const auto saved = system.snapshotPositions();
+    assert(saved.x.size() == 2);
+    assert(saved.y.size() == 2);
+    assert(saved.z.size() == 2);
+
+    ParticleInitialConditions p3 =
+    {
+        "p3",
+        1.0,
+        1.0,
+        {7.0, 8.0, 9.0},
+        {0, 0, 0}
+    };
+    auto sp3 = system.add(p3);
+    assert(saved.x.size() == 2);
+    assert(saved.y.size() == 2);
+    assert(saved.z.size() == 2);
+
+    assert(saved.x[0] == p1.position[0]);
+    assert(saved.x[1] == p2.position[0]);
+    assert(saved.y[0] == p1.position[1]);
+    assert(saved.y[1] == p2.position[1]);
+    assert(saved.z[0] == p1.position[2]);
+    assert(saved.z[1] == p2.position[2]);
+
+    const auto live_x = system.x();
+    assert(live_x.size() == 3);
+    assert(live_x[2] == p3.position[0]);
+
+    const auto live_y = system.y();
+    assert(live_y.size() == 3);
+    assert(live_y[2] == p3.position[1]);
+
+    const auto live_z = system.z();
+    assert(live_z.size() == 3);
+    assert(live_z[2] == p3.position[2]);
+
+    cout << "PASSED\n";
+
+
     return 0;
 
 }

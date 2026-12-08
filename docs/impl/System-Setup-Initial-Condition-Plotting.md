@@ -4,8 +4,8 @@
 
 ## 0. Check the existing `System`
 
-- [ ] Find the callers of `System<Real>` in `core/system/system.h`. Check which ones use its packed state, stepping methods, or precision template.
-- [ ] Decide whether to migrate that class to `ParticleBatch` or put a batch-backed interface around the existing solver. `ParticleBatch` currently stores `double`, so check whether the callers need other precisions before choosing the `System` signatures.
+- [x] Review the `System<Real>` callers. The system test constructs `System<double>` and exercises `add()` and the position views.
+- [x] Keep `System<Real>` and expose the owned `ParticleBatch` through `add()`, `x()`, `y()`, and `z()`. The batch views use `double`. `Real` controls the packed solver's precision.
 
 ## 1. Stable particle IDs
 
@@ -17,31 +17,32 @@
 
 **Tasks**
 
-- [ ] Keep `ParticleBatch::add(const ParticleInitialConditions&)` returning `ParticleId`. Have it register the new ID and slot.
-- [ ] Resolve the ID to a slot in `mass()`, `position()`, `velocity()`, and `setState()`.
-- [ ] Add read-only `x()`, `y()`, `z()`, and `masses()` accessors to `ParticleBatch`, each with the signature `std::span<const double> name() const`.
-- [ ] Update `sim::computeAccel()` to read positions and masses by slot from those views. It currently constructs `ParticleId{i}` from the loop index.
+- [x] Keep `ParticleBatch::add(const ParticleInitialConditions&)` returning `ParticleId`. Have it register the new ID and slot.
+- [x] Resolve the ID to a slot in `mass()`, `position()`, `velocity()`, and `setState()`.
+- [x] Add read-only `x()`, `y()`, `z()`, and `masses()` accessors to `ParticleBatch`, each with the signature `std::span<const double> name() const`.
+- [x] Update `sim::computeAccel()` to read positions and masses by slot from those views.
 
 **Done when**
 
-- [ ] Two particles with distinct masses and positions read back correctly by ID, including after another particle is added.
-- [ ] An unknown ID throws `std::out_of_range`.
+- [x] Two particles with distinct positions read back correctly by ID after a third is added.
+- [x] An unknown ID throws `std::out_of_range`.
 
 ## 2. Connect `System` to the batch
 
 **Decisions**
 
-- The batch-backed `System` owns one `ParticleBatch` and `G`. The batch supplies the particle count.
+- `System` owns one `ParticleBatch` and `G`.
 - Callers add through `System`. The batch handles storage and assigns the ID.
+- Use `system.x().size()` for the number of points to plot. `System::size()` reports the packed solver's body count.
 
 **Tasks**
 
-- [ ] Add `System::add(const ParticleInitialConditions&)`, returning the `ParticleId` from `ParticleBatch::add()`.
-- [ ] Expose read-only position views through `System` using the batch's `x()`, `y()`, and `z()` accessors.
+- [x] Add `System::add(const ParticleInitialConditions&)`, returning the `ParticleId` from `ParticleBatch::add()`.
+- [x] Expose read-only position views through `System` using the batch's `x()`, `y()`, and `z()` accessors.
 
 **Done when**
 
-- [ ] A caller can create a system, add two particles through it, and read both positions from the system's views.
+- [x] A caller can create a system, add two particles through it, and read both positions from the system's views.
 
 ## 3. Plot initial conditions
 

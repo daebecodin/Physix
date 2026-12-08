@@ -96,6 +96,13 @@ class System
          */
         ParticleId add(const ParticleInitialConditions& p);
 
+        /*
+         * read only position views
+         */
+        std::span<const double> x() const;
+        std::span<const double> y() const;
+        std::span<const double> z() const;
+
     private:
         std::size_t N_;
         Real G_; // gravity constant
@@ -108,7 +115,14 @@ class System
         std::vector<Real> radius_;
 
         ParticleBatch particles;
+
+inline void print(std::span<double, 3> vec)
+{
+    std::fputs(std::format("[{}, {}, {}]\n", vec[0], vec[1], vec[2]).c_str(), stdout);
+}
 };
+
+
 
 template <class Real>
 inline System<Real>::System(std::size_t N, Real G, Real C)
@@ -197,3 +211,23 @@ inline ParticleId System<Real>::add(const ParticleInitialConditions& p)
 {
     return particles.add(p);
 }
+
+template <class Real>
+inline std::span<const double> System<Real>::x() const
+{
+    return particles.x();
+}
+
+template <class Real>
+inline std::span<const double> System<Real>::y() const
+{
+    return particles.y();
+}
+
+template <class Real>
+inline std::span<const double> System<Real>::z() const
+{
+    return particles.z();
+}
+
+

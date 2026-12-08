@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <vector>
 #include <string>
+#include <span>
 #include <map>
 
 /** @brief Initial properties used to create a particle. */
@@ -34,6 +35,7 @@ struct ParticleId
 /**
  * @brief Owns the state of a batch of particles.
  * @details Each particle's fields are stored at the same slot across the vectors.
+ * Coordinate and mass views borrow these vectors. Reacquire the views after add().
  */
 class ParticleBatch
 {
@@ -46,6 +48,8 @@ class ParticleBatch
 
         /**
          * @brief Adds a particle to the batch.
+         * @details Appends each field at the new storage slot and registers that slot
+         * under the next particle ID.
          * @param p Initial conditions for the new particle.
          * @return The ID assigned to the particle within this batch.
          */
@@ -63,7 +67,7 @@ class ParticleBatch
          * @brief Reads a particle's current position.
          * @param pId ID of the particle to read.
          * @return The x, y, and z coordinates, in that order.
-         * @throws std::out_of_range If the ID is out of range.
+         * @throws std::out_of_range If the ID is unknown.
          */
         std::array<double, 3> position(const ParticleId& pId) const;
 
@@ -71,7 +75,7 @@ class ParticleBatch
          * @brief Reads a particle's current velocity.
          * @param pId ID of the particle to read.
          * @return The x, y, and z velocity components, in that order.
-         * @throws std::out_of_range If the ID is out of range.
+         * @throws std::out_of_range If the ID is unknown.
          */
         std::array<double, 3> velocity(const ParticleId& pId) const;
 
@@ -92,6 +96,31 @@ class ParticleBatch
          * @return The number of stored particles, or zero for an empty batch.
          */
         std::size_t batchSize() const;
+
+        /**
+         * @brief Borrows the stored particle masses.
+         * @return A read-only view of the masses in storage-slot order.
+         */
+        std::span<const double> masses() const;
+
+        /**
+         * @brief Borrows the x coordinates of all particles.
+         * @return A read-only view in storage-slot order.
+         */
+        std::span<const double> x() const;
+
+        /**
+         * @brief Borrows the y coordinates of all particles.
+         * @return A read-only view in storage-slot order.
+         */
+        std::span<const double> y() const;
+
+        /**
+         * @brief Borrows the z coordinates of all particles.
+         * @return A read-only view in storage-slot order.
+         */
+        std::span<const double> z() const;
+
 
 
     private:

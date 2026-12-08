@@ -1,6 +1,6 @@
 # implementation plan
 
-**Build order:** Check the existing `System` callers → change particle IDs → connect `System` to `ParticleBatch` → plot the initial state.
+**Build order:** Check the existing `System` callers → change particle IDs → connect `System` to `ParticleBatch` → plot the initial state → share setup between the demos and add presets.
 
 ## 0. Check the existing `System`
 
@@ -46,9 +46,18 @@
 
 ## 3. Plot initial conditions
 
-- [ ] After setup and before the first simulation step, copy `x`, `y`, and `z` into an owned snapshot.
-- [ ] Use that snapshot for both plots. The 2D plot uses `x` and `y`. The 3D plot uses all three axes.
-- [ ] Verify the XY projection and height with a particle whose `z` is nonzero. Update the live position and verify that both plots still use the saved coordinates.
+- [x] After setup and before the first simulation step, copy `x`, `y`, and `z` into an owned snapshot with `System::snapshotPositions()`.
+- [x] Plot the saved coordinates in both demos. The 2D plot uses `x` and `y`. The 3D plot uses all three axes.
+- [x] Verify in `system_test.cpp` that adding another particle leaves the saved coordinates unchanged.
+- [ ] Verify in the plots that a particle with nonzero `z` appears at the expected XY position and 3D height.
+
+### Shared setup and presets
+
+- [ ] Move the duplicated two-particle setup into one function that returns a populated `System`. Have both demos call it before `snapshotPositions()`. Check that the plotted coordinates stay the same.
+- [ ] Let each demo choose a named preset through that function. Keep the current two-particle scene as a preset and add a solar-system preset when its initial conditions are ready.
+- [ ] Print the selected preset's starting particle count, positions, velocities, masses, and `G`, with units.
+- [ ] Use the body names to label the points. Set axis units and give named bodies distinct colors with a legend.
+- [ ] Add center-of-mass correction as an option during setup. Apply it to positions and velocities before taking the snapshot, then check that their mass-weighted averages are near zero.
 
 ## Open question
 

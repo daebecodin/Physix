@@ -4,12 +4,15 @@
  */
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <span>
 #include <stdexcept>
 #include <vector>
+#include "plot/position_plot.h"
 #include "problem.h"
+#include "solar_system_bodies.h"
 #include "integrators/euler.h"
 #include "physics/nbody.h"
 #include <particle.h>
@@ -19,6 +22,20 @@ struct PositionSnapshot
     std::vector<double> x {};
     std::vector<double> y {};
     std::vector<double> z {};
+
+    /**
+     * @brief Shows a 2D or 3D scatter plot of the saved positions.
+     * @param options Plot appearance and optional styles in particle order.
+     * @throws std::invalid_argument If the coordinate sizes or display settings are invalid.
+     */
+    void plot(const Physix::Plot::Options& options = {}) const;
+};
+
+enum class Preset
+{
+    SolarSystem,
+    SunEarth,
+    EarthMoon
 };
 
 /**
@@ -111,11 +128,32 @@ class System
         std::span<const double> z() const;
 
         /*
-         * 
+         * returns current position arrays in system
          */
         PositionSnapshot snapshotPositions() const;
 
+        /**
+         * @brief Takes a snapshot of the current particle positions and plots it.
+         * @param options Plot appearance and optional styles in particle order.
+         */
+        void plot(const Physix::Plot::Options& options = {}) const;
 
+        /**
+         * @brief Builds a system with a batch of the supplied particles.
+         * @param particles Initial conditions for each particle.
+         * @param G Gravitational constant in the system's units.
+         * @param C Speed of light in the system's units.
+         * @return A system containing the supplied particles.
+         */
+        static System build(std::span<const ParticleInitialConditions> particles, Real G, Real C);
+
+        /**
+         * @brief Builds a system with the particles from a named preset.
+         * @param preset Initial conditions to load.
+         * @return A system containing the particles for the preset.
+         * @throws std::invalid_argument If the preset has no body data.
+         */
+        static System build_preset(const Preset preset);
 
     private:
         std::size_t N_;
@@ -251,4 +289,56 @@ inline PositionSnapshot System<Real>::snapshotPositions() const
     snapshot.z.assign(snap_z.begin(), snap_z.end());
 
     return snapshot;
+
+}
+
+inline void PositionSnapshot::plot(const Physix::Plot::Options& options) const
+{
+    Physix::Plot::positions(x, y, z, options);
+}
+
+template <class Real>
+inline void System<Real>::plot(const Physix::Plot::Options& options) const
+{
+    snapshotPositions().plot(options);
+}
+
+template <class Real>
+inline System<Real> System<Real>::build(std::span<const ParticleInitialConditions> particles, Real G, Real C )
+{
+    System<Real> system(0, G, C);
+
+    for (const auto& p : particles)
+    {
+        system.add(p);
+    }
+
+    return system;
+}
+
+template <class Real>
+inline System<Real> System<Real>::build_preset(const Preset preset)
+{
+    namespace initial = Physix::InitialConditions;
+
+    const Real G = static_cast<Real>(initial::G);
+    const Real C = static_cast<Real>(initial::C);
+
+    switch (preset)
+    {
+        case Preset::SunEarth:
+        {
+            const std::array particles{initial::Sun, initial::Earth};
+            return build(particles, G, C);
+        }
+        case Preset::EarthMoon:
+        {
+            const std::array particles{initial::Earth, initial::Moon};
+            return build(particles, G, C);
+        }
+        case Preset::SolarSystem:
+            throw std::invalid_argument("The SolarSystem preset needs initial conditions for the other planets.");
+    }
+
+    throw std::invalid_argument("Unknown initial-condition preset.");
 }

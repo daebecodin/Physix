@@ -121,6 +121,27 @@ class ParticleBatch
          */
         std::span<const double> z() const;
 
+        /*
+         * 
+         */
+        std::span<const double> vx() const;
+
+        /*
+         * 
+         */
+        std::span<const double> vy() const;
+
+        /*
+         * 
+         */
+        std::span<const double> vz() const;
+
+
+        /*
+         * 
+         */
+        void setState(std::span<const double>, std::span<const double>);
+
 
 
     private:

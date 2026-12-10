@@ -7,6 +7,11 @@
 
 #include <span>
 #include <stdexcept>
+#include "integrator.h"
+
+class EulerIntegrator : public Integrator
+{
+    public:
 
 /**
  * @brief Advances the state in place with a forward Euler step.
@@ -16,8 +21,11 @@
  * @param dt Duration of the step.
  * @throws std::invalid_argument If the buffer lengths differ.
  */
-template <class Real>
-void step_euler(std::span<Real> state, std::span<const Real> derivatives, Real dt)
+        inline void step(std::span<double>, std::span<const double>, double) const override;
+};
+
+
+inline void EulerIntegrator::step(std::span<double> state, std::span<const double> derivatives, double dt) const
 {
     if (state.size() != derivatives.size())
         throw std::invalid_argument("Invalid Euler buffer sizes.");

@@ -1,4 +1,5 @@
 #include "particle.h"
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -97,10 +98,49 @@ std::span<const double> ParticleBatch::z() const
     return z_;
 }
 
+std::span<const double> ParticleBatch::vx() const
+{
+   return vx_; 
+}
+
+std::span<const double> ParticleBatch::vy() const
+{
+    return vy_;
+}
+
+std::span<const double> ParticleBatch:: vz() const
+{
+    return vz_;
+}
+
 std::size_t ParticleBatch::slotFor(const ParticleId& pId) const
 {
     return batch_.at(pId.index);
+}
 
+void ParticleBatch::setState(std::span<const double> pos, std::span<const double> vel)
+{
+    const auto expected = 3 * batchSize();
+     
+    if (pos.size() != expected || vel.size() != expected)
+    {
+        throw std::invalid_argument("Invalid particle sizes");
+    }
+    else
+    {
+        for (std::size_t i = 0; i < batchSize(); ++i)
+        {
+            const std::size_t base = 3 * i;
+            x_[i] = pos[base];
+            y_[i] = pos[base + 1];
+            z_[i] = pos[base + 2];
+
+            vx_[i] = vel[base];
+            vy_[i] = vel[base + 1];
+            vz_[i] = vel[base + 2];
+        }
+
+    }
 
 }
 

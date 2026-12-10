@@ -45,14 +45,38 @@ namespace Physix::Plot {
         std::vector<PointStyle> points {}; ///< One style per particle in insertion order, or empty for defaults.
     };
 
+    /*
+     * 
+     */
+    struct Position
+    {
+        std::vector<double> x;
+        std::vector<double> y;
+        std::vector<double> z;
+
+    };
+
+    /*
+     * 
+     */
+    struct Trajectory
+    {
+        std::vector<double> x;
+        std::vector<double> y;
+        std::vector<double> z;
+    };
+
     /**
-     * @brief Shows a 2D or 3D scatter plot of the supplied positions.
+     * @brief Shows the particles at one instant as a 2D or 3D scatter plot.
      * @param x X coordinates in particle order.
      * @param y Y coordinates in particle order.
      * @param z Z coordinates in particle order, used for 3D plots.
-     * @param options Plot appearance and optional styles in particle order.
-     * @throws std::invalid_argument If the coordinate sizes or display settings are invalid.
+     * @param options Plot dimension, labels, marker appearance, and optional per-particle styles.
+     * @throws std::invalid_argument If the plotted coordinate arrays have different lengths,
+     * the supplied style count differs from the particle count, or the marker size is invalid.
      */
     void positions(const std::vector<double>& x, const std::vector<double>& y,
-                   const std::vector<double>& z, const Options& options = {});
+            const std::vector<double>& z, const Options& options = {});
+
+    void trajectory(const std::vector<Trajectory>& paths, const Options& options = {});
 }

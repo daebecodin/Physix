@@ -11,11 +11,10 @@
 #include <stdexcept>
 #include <vector>
 #include "plot/position_plot.h"
-#include "problem.h"
 #include "solar_system_bodies.h"
-#include "integrators/euler.h"
-#include "physics/nbody.h"
+#include "physics/physix_math.h"
 #include <particle.h>
+#include "integrators/integrator.h"
 
 struct PositionSnapshot
 {
@@ -57,12 +56,6 @@ class System
         System(std::size_t N, Real G, Real C);
 
         /**
-         * @brief Initializes the packed state from an N-body problem.
-         * @param problem Initial body states, gravity, and start time.
-         */
-        explicit System(const Problem<Real>& problem);
-
-        /**
          * @brief Replaces the packed state values for all bodies.
          * @param pos Positions as one xyz triple per body.
          * @param vel Velocities as one xyz triple per body.
@@ -77,9 +70,10 @@ class System
         /**
          * @brief Advances the packed state and clock by one forward Euler step.
          * @param dt Duration of the step.
+         * @param Integrator& chosen itegration algorithm
          * @throws std::invalid_argument If a nonzero-mass source overlaps another body.
          */
-        void step(Real dt);
+        void step(Real dt, const Integrator&);
 
         /**
          * @brief Sets the gravitational constant used by later steps.
@@ -166,7 +160,16 @@ class System
         std::vector<Real> mass_;
         std::vector<Real> radius_;
 
+        /*
+         * particle storage unite for a system
+         */
         ParticleBatch particles;
+
+        /*
+         * 
+         */
+        void step_batch(Real dt, const Integrator&);
+
 
 
 };
@@ -185,20 +188,6 @@ inline System<Real>::System(std::size_t N, Real G, Real C)
 {}
 
     template <class Real>
-inline System<Real>::System(const Problem<Real>& problem)
-    : System(problem.bodies.size(), problem.G, Real{})
-{
-    t_ = problem.t0;
-    for (std::size_t i = 0; i < N_; ++i)
-    {
-        const auto& body = problem.bodies[i];
-        std::copy_n(body.position.data().begin(), 3, state_.begin() + 3 * i);
-        std::copy_n(body.velocity.data().begin(), 3, state_.begin() + 3 * (N_ + i));
-        mass_[i] = body.mass;
-    }
-}
-
-    template <class Real>
 inline void System<Real>::set_state(const std::vector<Real>& pos,
         const std::vector<Real>& vel,
         const std::vector<Real>& m,
@@ -214,10 +203,9 @@ inline void System<Real>::set_state(const std::vector<Real>& pos,
 }
 
     template <class Real>
-inline void System<Real>::step(Real dt)
+inline void System<Real>::step(Real dt, const Integrator& integrator)
 {
-    sim::ode_n_body_first_order<Real>(state_, N_, G_, mass_, derivatives_);
-    step_euler<Real>(state_, derivatives_, dt);
+    step_batch(dt, integrator);
     t_ += dt;
 }
 
@@ -303,7 +291,7 @@ inline void System<Real>::plot(const Physix::Plot::Options& options) const
     snapshotPositions().plot(options);
 }
 
-template <class Real>
+    template <class Real>
 inline System<Real> System<Real>::build(std::span<const ParticleInitialConditions> particles, Real G, Real C )
 {
     System<Real> system(0, G, C);
@@ -316,7 +304,7 @@ inline System<Real> System<Real>::build(std::span<const ParticleInitialCondition
     return system;
 }
 
-template <class Real>
+    template <class Real>
 inline System<Real> System<Real>::build_preset(const Preset preset)
 {
     namespace initial = Physix::InitialConditions;
@@ -327,18 +315,62 @@ inline System<Real> System<Real>::build_preset(const Preset preset)
     switch (preset)
     {
         case Preset::SunEarth:
-        {
-            const std::array particles{initial::Sun, initial::Earth};
-            return build(particles, G, C);
-        }
+            {
+                const std::array particles{initial::Sun, initial::Earth};
+                return build(particles, G, C);
+            }
         case Preset::EarthMoon:
-        {
-            const std::array particles{initial::Earth, initial::Moon};
-            return build(particles, G, C);
-        }
+            {
+                const std::array particles{initial::Earth, initial::Moon};
+                return build(particles, G, C);
+            }
         case Preset::SolarSystem:
             throw std::invalid_argument("The SolarSystem preset needs initial conditions for the other planets.");
     }
 
     throw std::invalid_argument("Unknown initial-condition preset.");
+}
+
+
+/*
+ * 
+ */
+    template <class Real>
+inline void System<Real>::step_batch(Real dt, const Integrator& integrator)
+{
+    // compute acceleration from inital positions
+    std::vector<double> acceleration {};
+    sim::computeAccel(particles, G_, acceleration);
+
+    // vector to hold system state
+    const auto count = particles.batchSize();
+    std::vector<double> state(6 * count);
+
+    // set particles in each dim one at a time
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        state[3 * i] = particles.x()[i];
+        state[3 * count + 3 * i] = particles.vx()[i];
+
+        state[3 * i + 1] = particles.y()[i];
+        state[3 * count + 3 * i + 1] = particles.vy()[i];
+
+        state[3 * i + 2] = particles.z()[i];
+        state[3 * count + 3 * i + 2] = particles.vz()[i];
+    }
+
+    // storage for derivatives
+    std::vector<double> derivatives(6 * count);
+    for (std::size_t j = 0; j < 3 * count; ++j)
+    {
+        derivatives[j] = state[3 * count + j];
+        derivatives[3 * count + j] = acceleration[j];
+    }
+
+    // integrate
+    integrator.step(state, derivatives, dt);
+
+    // fill position and velocity vectors
+    const std::span<double> updated(state);
+    particles.setState(updated.first(3 * count), updated.subspan(3 * count));
 }

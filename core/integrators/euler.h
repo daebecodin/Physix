@@ -14,14 +14,15 @@ class EulerIntegrator : public Integrator
 {
     public:
 
-/**
- * @brief Advances the state in place with a forward Euler step.
- * @tparam Real Scalar type used for the state and derivatives.
- * @param[in,out] state Components to advance by dt times their derivatives.
- * @param evaluate Function callback to evaluate derivatives evaluated at the beginning of the step.
- * @param dt Duration of the step.
- * @throws std::invalid_argument If the buffer lengths differ.
- */
+        /**
+         * @brief Advances the state in place by one forward Euler step.
+         * @details Calls evaluate once using the starting state, then applies
+         * the resulting derivatives to the state.
+         * @param[in,out] state State at the start of the step, updated in place.
+         * @param[in] evaluate Callback that fills the derivative buffer for the supplied state.
+         * @param[in] dt Duration of the step.
+         * @throws std::bad_function_call If evaluate is empty.
+         */
         inline void step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const override;
 };
 

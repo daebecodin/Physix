@@ -4,6 +4,7 @@
  */
 #pragma once
 #include <span>
+#include <functional>
 
 /**
  * @brief Placeholder for the Physix integrator base class.
@@ -16,7 +17,22 @@ class Integrator
 
     public:
         Integrator() = default;
+
         virtual ~Integrator() = default;
 
-        virtual void step(std::span<double>, std::span<const double>, double) const = 0;
+        /*
+         * function call back to allow an integrator to reuse state
+         *
+         * an integrator fills its own buffer
+         */
+        using ComputeDerivative = std::function<void(std::span<const double>, std::span<double>)>;
+
+
+        /*
+         * virtual step function 
+         */
+        virtual void step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const = 0;
+
+
+
 };

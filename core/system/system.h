@@ -15,6 +15,8 @@
 #include "physics/physix_math.h"
 #include <particle.h>
 #include "integrators/integrator.h"
+#include <functional>
+#include "physics/nbody.h"
 
 struct PositionSnapshot
 {
@@ -338,10 +340,6 @@ inline System<Real> System<Real>::build_preset(const Preset preset)
     template <class Real>
 inline void System<Real>::step_batch(Real dt, const Integrator& integrator)
 {
-    // compute acceleration from inital positions
-    std::vector<double> acceleration {};
-    sim::computeAccel(particles, G_, acceleration);
-
     // vector to hold system state
     const auto count = particles.batchSize();
     std::vector<double> state(6 * count);
@@ -359,18 +357,28 @@ inline void System<Real>::step_batch(Real dt, const Integrator& integrator)
         state[3 * count + 3 * i + 2] = particles.vz()[i];
     }
 
-    // storage for derivatives
-    std::vector<double> derivatives(6 * count);
-    for (std::size_t j = 0; j < 3 * count; ++j)
+    /*
+     * When an integrator calls evaluate, it supplied the position and velocity vectors
+     * One call fills derivatives for all bodies
+     *
+     * this Pointer to current system to use G_ and particle.masses()
+     * count Copy of body count in a system
+     *
+     * @param current_state The position and velocity data at an instant
+     * @param derivatives Output buffer of for evaluated derivatives
+     */
+    const auto evaluate = [this, count](std::span<const double> current_state, std::span<double> derivatives)
     {
-        derivatives[j] = state[3 * count + j];
-        derivatives[3 * count + j] = acceleration[j];
-    }
+        /*
+         * The ODE solver find the mutual gravitational acceleration 
+         */
+        sim::ode_n_body_first_order<double>(current_state, count, G_, particles.masses(), derivatives);
+    };
 
-    // integrate
-    integrator.step(state, derivatives, dt);
+    // integrate each particle
+    integrator.step(state, evaluate, dt);
 
-    // fill position and velocity vectors
+    // fill position and velocity vectors of evaluated particles
     const std::span<double> updated(state);
     particles.setState(updated.first(3 * count), updated.subspan(3 * count));
 }

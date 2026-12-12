@@ -56,6 +56,20 @@ namespace Physix::Plot {
 
     };
 
+    struct PositionSnapshot
+    {
+        std::vector<double> x {};
+        std::vector<double> y {};
+        std::vector<double> z {};
+
+        /**
+         * @brief Shows a 2D or 3D scatter plot of the saved positions.
+         * @param options Plot appearance and optional styles in particle order.
+         * @throws std::invalid_argument If the coordinate sizes or display settings are invalid.
+         */
+        void plot(const Physix::Plot::Options& options = {}) const;
+    };
+
     /**
      * @brief Shows the particles at one instant as a 2D or 3D scatter plot.
      * @param x X coordinates in particle order.

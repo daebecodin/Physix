@@ -70,9 +70,6 @@ inline void LeapfrogIntegrator::step(std::span<double> state, const ComputeDeriv
     {
         state[half + i] += derivatives[half + i] * 0.5 * dt;
     }
-
-
-
 }
 
 

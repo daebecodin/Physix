@@ -1,3 +1,5 @@
+#pragma once
+
 /*
  * Implementation of Semi-Implicit Euler 
  */

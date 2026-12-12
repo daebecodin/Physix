@@ -15,22 +15,9 @@
 #include "physics/physix_math.h"
 #include <particle.h>
 #include "integrators/integrator.h"
-#include <functional>
 #include "physics/nbody.h"
 
-struct PositionSnapshot
-{
-    std::vector<double> x {};
-    std::vector<double> y {};
-    std::vector<double> z {};
 
-    /**
-     * @brief Shows a 2D or 3D scatter plot of the saved positions.
-     * @param options Plot appearance and optional styles in particle order.
-     * @throws std::invalid_argument If the coordinate sizes or display settings are invalid.
-     */
-    void plot(const Physix::Plot::Options& options = {}) const;
-};
 
 enum class Preset
 {
@@ -126,7 +113,7 @@ class System
         /*
          * returns current position arrays in system
          */
-        PositionSnapshot snapshotPositions() const;
+        Physix::Plot::PositionSnapshot snapshotPositions() const;
 
         /**
          * @brief Takes a snapshot of the current particle positions and plots it.
@@ -268,9 +255,9 @@ inline std::span<const double> System<Real>::z() const
 }
 
 template <class Real>
-inline PositionSnapshot System<Real>::snapshotPositions() const
+inline Physix::Plot::PositionSnapshot System<Real>::snapshotPositions() const
 {
-    PositionSnapshot snapshot;
+    Physix::Plot::PositionSnapshot snapshot;
     const auto snap_x = x();
     snapshot.x.assign(snap_x.begin(), snap_x.end());
     const auto snap_y = y();
@@ -282,7 +269,7 @@ inline PositionSnapshot System<Real>::snapshotPositions() const
 
 }
 
-inline void PositionSnapshot::plot(const Physix::Plot::Options& options) const
+inline void Physix::Plot::PositionSnapshot::plot(const Physix::Plot::Options& options) const
 {
     Physix::Plot::positions(x, y, z, options);
 }

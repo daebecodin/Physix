@@ -1,6 +1,7 @@
 /*
  * 
  */
+#include "integrators/leapfrog.h"
 #include "simulation.h"
 #include "system.h"
 #include "integrators/euler.h"
@@ -14,18 +15,23 @@ int main()
     auto system = System<double>::build_preset(preset);
 
     const EulerIntegrator euler;
+    const LeapfrogIntegrator leapfrog;
 
     int steps {3650};
 
-    const auto history = record_position(system, euler, 0.1, steps, 10);
+    const auto plot1 = record_position(system, euler, 0.1, steps, 10);
+    const auto plot2 = record_position(system, leapfrog, 0.1, steps, 10);
 
+    const auto path1 = Physix::Plot::make_paths(plot1.snapshots);
+    const auto path2 = Physix::Plot::make_paths(plot2.snapshots);
+
+    std::vector<std::vector<Physix::Plot::Trajectory>> paths {path1, path2};
 
     Physix::Plot::Options options;
     options.x_label = "x (AU)";
     options.y_label = "y (AU)";
 
-    const auto paths = Physix::Plot::make_paths(history.snapshots);
-    Physix::Plot::trajectory(paths, options);
+    Physix::Plot::trajectories(paths, options);
     return 0;
 
 }

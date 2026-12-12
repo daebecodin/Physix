@@ -14,7 +14,7 @@
 struct PositionHistory
 {
     std::vector<double> times; ///< Simulation time of each saved sample.
-    std::vector<PositionSnapshot> snapshots; ///< Positions at the matching index in times.
+    std::vector<Physix::Plot::PositionSnapshot> snapshots; ///< Positions at the matching index in times.
 };
 
 /**

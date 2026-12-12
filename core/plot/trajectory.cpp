@@ -1,9 +1,10 @@
 #include "trajectory.h"
 #include "plot_text.h"
-
+#include <span>
+#include <vector>
 #include <matplot/matplot.h>
-
 #include <stdexcept>
+#include <iostream>
 
 void Physix::Plot::trajectory(const std::vector<Trajectory>& paths, const Options& options, bool wait)
 {
@@ -91,4 +92,18 @@ void Physix::Plot::trajectory(const std::vector<Trajectory>& paths, const Option
     {
         figure->draw();
     }
+}
+
+void Physix::Plot::trajectories(std::span<const std::vector<Trajectory>> path_sets, const Options& options)
+{
+    // display the plot for each path
+    for (const auto paths : path_sets)
+    {
+        trajectory(paths, options, false);
+    }
+    
+    std::cin.get();
+
+
+
 }

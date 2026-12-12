@@ -3,6 +3,7 @@
  * 
  */
 #include "integrators/leapfrog.h"
+#include "integrators/rk4.h"
 #include "plot/position_plot.h"
 #include "system/system.h"
 #include "plot/trajectory.h"
@@ -21,13 +22,16 @@ int main()
     // chosen integrator
     const EulerIntegrator euler;
     const LeapfrogIntegrator leap_frog;
+    const RK4Integrator rk4;
 
     // position history
     const auto plot1 = record_position(system, euler, 0.1, 3650, 10);
     const auto plot2 = record_position(system, leap_frog, 0.1, 3650, 10);
+    const auto plot3 = record_position(system, rk4, 0.1, 3650, 10);
     // paths for current particle count
-    const auto paths1 = Physix::Plot::make_paths(plot1.snapshots);
-    const auto paths2 = Physix::Plot::make_paths(plot2.snapshots);
+    const auto path1 = Physix::Plot::make_paths(plot1.snapshots);
+    const auto path2 = Physix::Plot::make_paths(plot2.snapshots);
+    const auto path3 = Physix::Plot::make_paths(plot3.snapshots);
 
     // plotting options
     Physix::Plot::Options options;
@@ -37,8 +41,10 @@ int main()
     options.z_label = "z (AU)";
 
     // plot trajectory
-    Physix::Plot::trajectory(paths1, options);
-    Physix::Plot::trajectory(paths2, options, false);
+    const std::vector<std::vector<Physix::Plot::Trajectory>> plots {path1, path2, path3};
+
+    Physix::Plot::trajectories(plots, options);
+
 
     return 0;
 

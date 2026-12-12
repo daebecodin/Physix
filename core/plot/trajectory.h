@@ -6,8 +6,7 @@
  */
 
 #include "plot/position_plot.h"
-#include "system.h"
-
+#include <span>
 #include <vector>
 
 namespace Physix::Plot
@@ -29,5 +28,13 @@ namespace Physix::Plot
      * @throws std::invalid_argument If the coordinate arrays used by the plot have different lengths.
      */
     void trajectory(const std::vector<Trajectory>& paths, const Options& options = {}, bool wait = true);
+
+    /*
+     * @brief When closing one graph to open the next, main closes as soon as the 2nd opens
+     *          Likely due to the output steam closing at the end of the block
+     * @param path_sets Vector of individual path buffers
+     * @param options Plotting options
+     */
+    void trajectories(std::span<const std::vector<Trajectory>> path_sets, const Options& options = {});
 
 }

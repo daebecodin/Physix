@@ -10,7 +10,7 @@ for analysis and visualization.
 ## Features (current)
 
 - Direct pairwise gravity with a configurable gravitational constant and
-  fixed-step forward Euler integration.
+  fixed-step Forward Euler, Leapfrog, and fourth-order Runge–Kutta (RK4) integration.
 - Sun–Earth, Earth–Moon, and nine-body Solar System presets, plus custom
   initial conditions through [`System::build()`](core/system/system.h). The
   presets use JPL Horizons state vectors for January 1, 2026 at 00:00 TDB,
@@ -27,7 +27,9 @@ for analysis and visualization.
 - Matplot++ installed where CMake can find its package configuration.
 - Gnuplot on `PATH` to render the plots.
 
-Configure, build, and test from the repository root.
+Run the build commands from the repository root.
+
+### Regular build
 
 ```sh
 cmake -S . -B build
@@ -35,28 +37,39 @@ cmake --build build --parallel 4
 ctest --test-dir build --output-on-failure
 ```
 
-Run either Sun–Earth demo. Both simulate 365 days with a timestep of 0.1 days
-and save one sample per day, including the initial state.
+### Release build
 
 ```sh
-./build/initial_positions_2D
-./build/initial_positions_3D
+cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release
+cmake --build build/release --parallel 4
 ```
 
-See [COMMANDS.md](COMMANDS.md) for commands to build individual demos.
+### Run a demo
+
+| Demo | Regular build | Release build |
+| --- | --- | --- |
+| 2D Solar System | `./build/initial_positions_2D` | `./build/release/initial_positions_2D` |
+| 3D Sun–Earth | `./build/initial_positions_3D` | `./build/release/initial_positions_3D` |
+
+Both demos simulate about 200 years with a timestep of 0.1 days. The 2D demo
+compares Forward Euler and Leapfrog, recording positions every half day. The
+3D demo also runs RK4 and records positions once per day. Both include the
+initial positions.
+
+See [COMMANDS.md](COMMANDS.md) for rebuilding individual demos and selecting
+Release with a multi-config generator.
 
 ## Currently working on
 
 ### Adding new integrators
 
-- Leapfrog
-- RK4
-- Gauss-Radau
+- Verify Leapfrog and RK4 on two-body orbits.
+- Add Gauss-Radau.
 
 ## TODO
 
-- [ ] [Implement Leapfrog](docs/todo/leapfrog.md)
-- [ ] [Implement RK4](docs/todo/rk4.md)
+- [ ] [Verify Leapfrog on a two-body orbit](docs/todo/leapfrog.md)
+- [ ] [Verify RK4 on a two-body orbit](docs/todo/rk4.md)
 - [ ] [Implement Gauss-Radau](docs/todo/gauss-radau.md)
 - [x] [Complete the Solar System preset](docs/todo/solar-system-preset.md)
 - [ ] [Report simulation settings and run statistics](docs/todo/simulation-summary.md)

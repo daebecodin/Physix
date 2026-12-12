@@ -11,6 +11,13 @@ void Physix::Plot::trajectory(const std::vector<Trajectory>& paths, const Option
     const bool is_3d = options.dimension == Dimension::ThreeD;
 
     const auto figure = matplot::figure(true);
+    /*
+     * prevents flood of GNU Plot errors
+     *
+     * not a fix but works
+     */
+    figure->backend()->run_command("unset warnings");
+
     const auto axes = matplot::gca();
     // Keep the earlier lines on the axes when adding another body or the endpoint markers.
     axes->hold(true);
@@ -97,7 +104,7 @@ void Physix::Plot::trajectory(const std::vector<Trajectory>& paths, const Option
 void Physix::Plot::trajectories(std::span<const std::vector<Trajectory>> path_sets, const Options& options)
 {
     // display the plot for each path
-    for (const auto paths : path_sets)
+    for (const auto& paths : path_sets)
     {
         trajectory(paths, options, false);
     }

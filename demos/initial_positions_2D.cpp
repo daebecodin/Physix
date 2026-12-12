@@ -20,8 +20,8 @@ int main()
     int y1 {3650};
     int y200 {730'500};
 
-    const auto plot1 = record_position(system, euler, 0.1, y200, 10);
-    const auto plot2 = record_position(system, leapfrog, 0.1, y200, 10);
+    const auto plot1 = record_position(system, euler, 0.1, y200, 5);
+    const auto plot2 = record_position(system, leapfrog, 0.1, y200, 5);
 
     const auto path1 = Physix::Plot::make_paths(plot1.snapshots);
     const auto path2 = Physix::Plot::make_paths(plot2.snapshots);

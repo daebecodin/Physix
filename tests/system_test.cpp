@@ -5,14 +5,16 @@
 
 #include <iostream>
 #include <cassert>
+#include <cmath>
 
+#include "integrators/rk4.h"
 #include "particle.h"
 #include "system.h"
 
 using namespace std;
 
 /**
- * @brief Adds two particles to a System and checks their coordinates.
+ * @brief Checks particle insertion, position snapshots, and the Solar System preset.
  * @return Zero when the checks complete successfully.
  */
 int main()
@@ -105,6 +107,24 @@ int main()
 
     cout << "PASSED\n";
 
+    cout << "\nSolar System preset test\n";
+    auto solar_system = System<double>::build_preset(Preset::SolarSystem);
+    const auto initial_positions = solar_system.snapshotPositions();
+    assert(initial_positions.x.size() == 9);
+    assert(initial_positions.y.size() == 9);
+    assert(initial_positions.z.size() == 9);
+
+    solar_system.step(0.1, RK4Integrator{});
+    assert(solar_system.time() == 0.1);
+    const auto updated_positions = solar_system.snapshotPositions();
+    for (std::size_t i = 0; i < initial_positions.x.size(); ++i)
+    {
+        assert(std::isfinite(updated_positions.x[i]));
+        assert(std::isfinite(updated_positions.y[i]));
+        assert(std::isfinite(updated_positions.z[i]));
+        assert(updated_positions.x[i] != initial_positions.x[i]);
+    }
+    cout << "PASSED\n";
 
     return 0;
 

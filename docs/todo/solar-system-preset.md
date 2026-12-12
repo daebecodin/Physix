@@ -1,3 +1,3 @@
 # Solar System preset
 
-- [ ] Add the remaining planetary initial conditions and verify that `Preset::SolarSystem` can run.
+- [x] Add initial conditions for the Sun and eight planets and verify that `Preset::SolarSystem` can run.

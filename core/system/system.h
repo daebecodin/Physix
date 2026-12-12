@@ -134,7 +134,7 @@ class System
          * @brief Builds a system with the particles from a named preset.
          * @param preset Initial conditions to load.
          * @return A system containing the particles for the preset.
-         * @throws std::invalid_argument If the preset has no body data.
+         * @throws std::invalid_argument If the preset is unknown.
          */
         static System build_preset(const Preset preset);
 
@@ -314,7 +314,15 @@ inline System<Real> System<Real>::build_preset(const Preset preset)
                 return build(particles, G, C);
             }
         case Preset::SolarSystem:
-            throw std::invalid_argument("The SolarSystem preset needs initial conditions for the other planets.");
+            {
+                const std::array particles
+                {
+                    initial::Sun, initial::Mercury, initial::Venus, initial::Earth,
+                    initial::Mars, initial::Jupiter, initial::Saturn, initial::Uranus,
+                    initial::Neptune
+                };
+                return build(particles, G, C);
+            }
     }
 
     throw std::invalid_argument("Unknown initial-condition preset.");

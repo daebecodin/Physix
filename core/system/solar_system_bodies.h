@@ -5,7 +5,7 @@
 
 /**
  * @file
- * @brief Reusable Sun, Earth, and Moon records for the initial-condition presets.
+ * @brief Reusable Sun, planet, and Moon records for the initial-condition presets.
  * @see solar_system_constants.h
  */
 
@@ -21,6 +21,16 @@ namespace Physix::InitialConditions {
         SUN_VELOCITY
     };
 
+    inline const ParticleInitialConditions Mercury =
+    {
+        "Mercury", MERCURY_MASS, MERCURY_RADIUS, MERCURY_POSITION, MERCURY_VELOCITY
+    };
+
+    inline const ParticleInitialConditions Venus =
+    {
+        "Venus", VENUS_MASS, VENUS_RADIUS, VENUS_POSITION, VENUS_VELOCITY
+    };
+
     /// Initial conditions for Earth.
     inline const ParticleInitialConditions Earth =
     {
@@ -29,6 +39,31 @@ namespace Physix::InitialConditions {
         EARTH_RADIUS,
         EARTH_POSITION,
         EARTH_VELOCITY
+    };
+
+    inline const ParticleInitialConditions Mars =
+    {
+        "Mars", MARS_MASS, MARS_RADIUS, MARS_POSITION, MARS_VELOCITY
+    };
+
+    inline const ParticleInitialConditions Jupiter =
+    {
+        "Jupiter", JUPITER_MASS, JUPITER_RADIUS, JUPITER_POSITION, JUPITER_VELOCITY
+    };
+
+    inline const ParticleInitialConditions Saturn =
+    {
+        "Saturn", SATURN_MASS, SATURN_RADIUS, SATURN_POSITION, SATURN_VELOCITY
+    };
+
+    inline const ParticleInitialConditions Uranus =
+    {
+        "Uranus", URANUS_MASS, URANUS_RADIUS, URANUS_POSITION, URANUS_VELOCITY
+    };
+
+    inline const ParticleInitialConditions Neptune =
+    {
+        "Neptune", NEPTUNE_MASS, NEPTUNE_RADIUS, NEPTUNE_POSITION, NEPTUNE_VELOCITY
     };
 
     /// Initial conditions for the Moon.

@@ -11,7 +11,7 @@
 
 int main() 
 {
-    const Preset preset = Preset::SunEarth;
+    const Preset preset = Preset::SolarSystem;
     auto system = System<double>::build_preset(preset);
 
     const EulerIntegrator euler;

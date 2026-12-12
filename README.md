@@ -11,9 +11,10 @@ for analysis and visualization.
 
 - Direct pairwise gravity with a configurable gravitational constant and
   fixed-step forward Euler integration.
-- Sun–Earth and Earth–Moon presets, plus custom initial conditions through
-  [`System::build()`](core/system/system.h). The presets use astronomical units
-  (AU), days, and solar masses.
+- Sun–Earth, Earth–Moon, and nine-body Solar System presets, plus custom
+  initial conditions through [`System::build()`](core/system/system.h). The
+  presets use JPL Horizons state vectors for January 1, 2026 at 00:00 TDB,
+  in astronomical units (AU), days, and solar masses.
 - In-memory output through [`record_position()`](core/system/simulation.h).
   It saves the time and XYZ positions for the initial state and then at a fixed
   interval measured in integration steps.
@@ -57,7 +58,7 @@ See [COMMANDS.md](COMMANDS.md) for commands to build individual demos.
 - [ ] [Implement Leapfrog](docs/todo/leapfrog.md)
 - [ ] [Implement RK4](docs/todo/rk4.md)
 - [ ] [Implement Gauss-Radau](docs/todo/gauss-radau.md)
-- [ ] [Complete the Solar System preset](docs/todo/solar-system-preset.md)
+- [x] [Complete the Solar System preset](docs/todo/solar-system-preset.md)
 - [ ] [Report simulation settings and run statistics](docs/todo/simulation-summary.md)
 
 ## Future improvements

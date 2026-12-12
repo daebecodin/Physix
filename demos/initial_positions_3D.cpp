@@ -24,10 +24,14 @@ int main()
     const LeapfrogIntegrator leap_frog;
     const RK4Integrator rk4;
 
+    //steps
+    const double y200 = 730'500;
+    const double y1 = 3650;
+
     // position history
-    const auto plot1 = record_position(system, euler, 0.1, 3650, 10);
-    const auto plot2 = record_position(system, leap_frog, 0.1, 3650, 10);
-    const auto plot3 = record_position(system, rk4, 0.1, 3650, 10);
+    const auto plot1 = record_position(system, euler, 0.1, y200, 10);
+    const auto plot2 = record_position(system, leap_frog, 0.1, y200, 10);
+    const auto plot3 = record_position(system, rk4, 0.1, y200, 10);
     // paths for current particle count
     const auto path1 = Physix::Plot::make_paths(plot1.snapshots);
     const auto path2 = Physix::Plot::make_paths(plot2.snapshots);

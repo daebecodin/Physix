@@ -63,15 +63,12 @@ Release with a multi-config generator.
 
 ### Adding new integrators
 
-- Verify Leapfrog and RK4 on two-body orbits.
 - Add Gauss-Radau.
+- Add adaptive time stepping
 
 ## TODO
 
-- [ ] [Verify Leapfrog on a two-body orbit](docs/todo/leapfrog.md)
-- [ ] [Verify RK4 on a two-body orbit](docs/todo/rk4.md)
 - [ ] [Implement Gauss-Radau](docs/todo/gauss-radau.md)
-- [x] [Complete the Solar System preset](docs/todo/solar-system-preset.md)
 - [ ] [Report simulation settings and run statistics](docs/todo/simulation-summary.md)
 
 ## Future improvements

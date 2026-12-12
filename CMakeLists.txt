@@ -17,7 +17,10 @@ if(BUILD_TESTING)
 endif()
 
 find_package(Matplot++ CONFIG REQUIRED)
-target_sources(physix PRIVATE core/plot/position_plot.cpp)
+target_sources(physix PRIVATE
+    core/plot/position_plot.cpp
+    core/plot/trajectory.cpp
+)
 target_link_libraries(physix PRIVATE Matplot++::matplot)
 
 physix_add_executable(initial_positions_2D SOURCES demos/initial_positions_2D.cpp)

@@ -56,16 +56,6 @@ namespace Physix::Plot {
 
     };
 
-    /*
-     * 
-     */
-    struct Trajectory
-    {
-        std::vector<double> x;
-        std::vector<double> y;
-        std::vector<double> z;
-    };
-
     /**
      * @brief Shows the particles at one instant as a 2D or 3D scatter plot.
      * @param x X coordinates in particle order.
@@ -77,6 +67,4 @@ namespace Physix::Plot {
      */
     void positions(const std::vector<double>& x, const std::vector<double>& y,
             const std::vector<double>& z, const Options& options = {});
-
-    void trajectory(const std::vector<Trajectory>& paths, const Options& options = {});
 }

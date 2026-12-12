@@ -1,4 +1,5 @@
 #include "position_plot.h"
+#include "plot_text.h"
 
 #include <matplot/matplot.h>
 
@@ -14,7 +15,7 @@
 
 /**
  * @file
- * @brief Renders particle snapshots and trajectories using Matplot++.
+ * @brief Renders particle snapshots using Matplot++.
  */
 
 namespace {
@@ -41,27 +42,6 @@ namespace {
     };
 
     /**
-     * @brief Escapes backslashes and line breaks in plot text.
-     * @param text Text to prepare for the plot.
-     * @return A copy with backslashes, newlines, and carriage returns escaped.
-     */
-    std::string plot_text(std::string_view text)
-    {
-        std::string result;
-        for (const char character : text)
-        {
-            switch (character)
-            {
-                case '\\': result += "\\\\"; break;
-                case '\n': result += "\\n"; break;
-                case '\r': result += "\\r"; break;
-                default: result += character; break;
-            }
-        }
-        return result;
-    }
-
-    /**
      * @brief Builds a Gnuplot label command at a particle's position.
      * @param id Unique Gnuplot label ID within the plot.
      * @param text Label or tooltip text.
@@ -83,7 +63,7 @@ namespace {
         std::ostringstream command;
         command.imbue(std::locale::classic());
         command << std::setprecision(std::numeric_limits<double>::max_digits10);
-        command << "set label " << id << " \"" << matplot::escape(plot_text(text))
+        command << "set label " << id << " \"" << matplot::escape(Physix::Plot::detail::plot_text(text))
             << "\" at first " << position[0] << ',' << position[1];
         if (three_dimensional)
         {
@@ -163,113 +143,22 @@ void Physix::Plot::positions(const std::vector<double>& x, const std::vector<dou
                     "hypertext point pt 7 ps 1 lc rgb \"0xff000000\" front");
         }
         // Use the visible label when the particle has no separate legend label.
-        point->display_name(plot_text(style.legend_label.empty() ? style.label : style.legend_label));
+        point->display_name(detail::plot_text(style.legend_label.empty() ? style.label : style.legend_label));
         axes->emplace_object(point);
     }
 
-    axes->title(plot_text(options.title));
-    axes->xlabel(plot_text(options.x_label));
-    axes->ylabel(plot_text(options.y_label));
+    axes->title(detail::plot_text(options.title));
+    axes->xlabel(detail::plot_text(options.x_label));
+    axes->ylabel(detail::plot_text(options.y_label));
     if (three_dimensional)
     {
         // Set a common camera angle for all particles in the 3D view.
-        axes->zlabel(plot_text(options.z_label));
+        axes->zlabel(detail::plot_text(options.z_label));
         axes->view(options.azimuth, options.elevation);
     }
     if (options.show_legend)
     {
         matplot::legend(axes, true);
     }
-    figure->show();
-}
-
-/**
- * @brief Draws each body's trajectory and marks its final position.
- * @details All bodies share one figure. A 2D plot shows their paths in the XY plane.
- * @param paths One coordinate history per body, with samples in time order.
- * @param options Plot dimension, axis labels, title, and 3D view settings.
- * @throws std::invalid_argument If the coordinate arrays used by the plot have different lengths.
- */
-void Physix::Plot::trajectory(const std::vector<Trajectory>& paths, const Options& options)
-{
-    const bool is_3d = options.dimension == Dimension::ThreeD;
-
-
-    const auto figure = matplot::figure(true);
-    const auto axes = matplot::gca();
-    // Keep the earlier lines on the axes when adding another body or the endpoint markers.
-    axes->hold(true);
-
-    Position final_positions;
-
-    /*
-     * Draw one line per body and collect one endpoint per nonempty path.
-     */
-    for (const auto& path : paths)
-    {
-        if (path.x.size() != path.y.size() || (is_3d && path.x.size() != path.z.size()))
-        {
-            // Each sample needs a coordinate for every axis used by the plot.
-            throw std::invalid_argument("Plot coordinate arrays must have the same size.");
-        }
-
-        /*
-         * Skip empty paths so there is no attempt to read a last sample or draw an empty line.
-         */
-        if (path.x.empty())
-        {
-            continue;
-        }
-
-        // The last entry in each coordinate vector comes from the same saved timestep.
-        final_positions.x.push_back(path.x.back());
-        final_positions.y.push_back(path.y.back());
-
-        if (is_3d)
-        {
-            // A 2D path can leave its Z coordinates empty.
-            final_positions.z.push_back(path.z.back());
-        }
-
-        if (is_3d)
-        {
-            // Connect the XYZ points in the order they were saved.
-            axes->plot3(path.x, path.y, path.z);
-
-        }
-        else
-        {
-            // Project the same path onto the XY plane by leaving out Z.
-            axes->plot(path.x, path.y);
-        }
-    }
-
-    if (is_3d)
-    {
-        // Apply the Z label and camera once, after all the paths are drawn.
-        axes->zlabel(plot_text(options.z_label));
-        axes->view(options.azimuth, options.elevation);
-
-    }
-
-    if (!final_positions.x.empty())
-    {
-        // Draw all the endpoints together as one scatter series on the same axes.
-        if (is_3d)
-        {
-            axes->scatter3(final_positions.x, final_positions.y, final_positions.z);
-        }
-        else
-        {
-            axes->scatter(final_positions.x, final_positions.y);
-        }
-    }
-
-    axes->title(plot_text(options.title));
-    axes->xlabel(plot_text(options.x_label));
-    axes->ylabel(plot_text(options.y_label));
-    // Equal axis scaling keeps the plot from stretching the orbit.
-    axes->axis(matplot::equal);
-    // Show the figure once all lines, markers, and labels are ready.
     figure->show();
 }

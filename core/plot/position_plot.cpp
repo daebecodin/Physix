@@ -1,5 +1,4 @@
 #include "position_plot.h"
-#include "plot_text.h"
 
 #include <matplot/matplot.h>
 
@@ -15,7 +14,7 @@
 
 /**
  * @file
- * @brief Renders particle snapshots using Matplot++.
+ * @brief Renders particle snapshots and trajectories using Matplot++.
  */
 
 namespace {
@@ -42,6 +41,27 @@ namespace {
     };
 
     /**
+     * @brief Escapes backslashes and line breaks in plot text.
+     * @param text Text to prepare for the plot.
+     * @return A copy with backslashes, newlines, and carriage returns escaped.
+     */
+    std::string plot_text(std::string_view text)
+    {
+        std::string result;
+        for (const char character : text)
+        {
+            switch (character)
+            {
+                case '\\': result += "\\\\"; break;
+                case '\n': result += "\\n"; break;
+                case '\r': result += "\\r"; break;
+                default: result += character; break;
+            }
+        }
+        return result;
+    }
+
+    /**
      * @brief Builds a Gnuplot label command at a particle's position.
      * @param id Unique Gnuplot label ID within the plot.
      * @param text Label or tooltip text.
@@ -63,7 +83,7 @@ namespace {
         std::ostringstream command;
         command.imbue(std::locale::classic());
         command << std::setprecision(std::numeric_limits<double>::max_digits10);
-        command << "set label " << id << " \"" << matplot::escape(Physix::Plot::detail::plot_text(text))
+        command << "set label " << id << " \"" << matplot::escape(plot_text(text))
             << "\" at first " << position[0] << ',' << position[1];
         if (three_dimensional)
         {
@@ -143,17 +163,17 @@ void Physix::Plot::positions(const std::vector<double>& x, const std::vector<dou
                     "hypertext point pt 7 ps 1 lc rgb \"0xff000000\" front");
         }
         // Use the visible label when the particle has no separate legend label.
-        point->display_name(detail::plot_text(style.legend_label.empty() ? style.label : style.legend_label));
+        point->display_name(plot_text(style.legend_label.empty() ? style.label : style.legend_label));
         axes->emplace_object(point);
     }
 
-    axes->title(detail::plot_text(options.title));
-    axes->xlabel(detail::plot_text(options.x_label));
-    axes->ylabel(detail::plot_text(options.y_label));
+    axes->title(plot_text(options.title));
+    axes->xlabel(plot_text(options.x_label));
+    axes->ylabel(plot_text(options.y_label));
     if (three_dimensional)
     {
         // Set a common camera angle for all particles in the 3D view.
-        axes->zlabel(detail::plot_text(options.z_label));
+        axes->zlabel(plot_text(options.z_label));
         axes->view(options.azimuth, options.elevation);
     }
     if (options.show_legend)
@@ -162,3 +182,6 @@ void Physix::Plot::positions(const std::vector<double>& x, const std::vector<dou
     }
     figure->show();
 }
+
+
+

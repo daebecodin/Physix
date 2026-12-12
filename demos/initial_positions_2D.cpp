@@ -6,7 +6,7 @@
 #include "integrators/euler.h"
 #include "system.h"
 #include "plot/trajectory.h"
-#include <vector>
+#include "plot/paths.h"
 
 int main() 
 {

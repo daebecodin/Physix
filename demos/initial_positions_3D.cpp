@@ -8,6 +8,7 @@
 #include "plot/trajectory.h"
 #include "integrators/euler.h"
 #include "system/simulation.h"
+#include "plot/paths.h"
 
 int main() 
 {
@@ -22,8 +23,8 @@ int main()
     const LeapfrogIntegrator leap_frog;
 
     // position history
-    const auto plot1 = record_position(system, leap_frog, 0.1, 3650, 10);
-    const auto plot2 = record_position(system, euler, 0.1, 3650, 10);
+    const auto plot1 = record_position(system, euler, 0.1, 3650, 10);
+    const auto plot2 = record_position(system, leap_frog, 0.1, 3650, 10);
     // paths for current particle count
     const auto paths1 = Physix::Plot::make_paths(plot1.snapshots);
     const auto paths2 = Physix::Plot::make_paths(plot2.snapshots);
@@ -37,7 +38,7 @@ int main()
 
     // plot trajectory
     Physix::Plot::trajectory(paths1, options);
-    Physix::Plot::trajectory(paths2, options);
+    Physix::Plot::trajectory(paths2, options, false);
 
     return 0;
 

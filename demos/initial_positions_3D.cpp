@@ -45,6 +45,7 @@ int main()
     options.x_label = "x (AU)";
     options.y_label = "y (AU)";
     options.z_label = "z (AU)";
+    options.camera_offset  = std::array{2.0f, -3.0f, 7.0f};
 
     // plot trajectory
     const std::vector<std::vector<Physix::Plot::Trajectory>> plots {path1, path2, path3};

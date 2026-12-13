@@ -9,6 +9,8 @@
 #include "plot/plot_runs.h"
 
 #include <array>
+#include <string_view>
+#include <vector>
 
 int main() 
 {
@@ -26,12 +28,13 @@ int main()
         record_position(system, euler, 0.1, y200, 5),
         record_position(system, leapfrog, 0.1, y200, 5)
     };
+    const std::vector<std::string_view> names {"Forward Euler", "Leapfrog"};
 
     Physix::Plot::Options options;
     options.x_label = "x (AU)";
     options.y_label = "y (AU)";
 
-    Physix::Plot::plot_runs(runs, options);
+    Physix::Plot::plot_runs(names, runs, options);
     return 0;
 
 }

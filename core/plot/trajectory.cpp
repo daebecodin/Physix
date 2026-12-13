@@ -1,23 +1,17 @@
 #include "trajectory.h"
-#include "plot_text.h"
+#include "plot/plot_figure.h"
 #include <span>
 #include <vector>
+#include <string_view>
 #include <matplot/matplot.h>
 #include <stdexcept>
 #include <iostream>
 
-void Physix::Plot::trajectory(const std::vector<Trajectory>& paths, const Options& options, bool wait)
+void Physix::Plot::trajectory(const std::string_view name, const std::vector<Trajectory>& paths, const Options& options, bool wait)
 {
     const bool is_3d = options.dimension == Dimension::ThreeD;
 
-    const auto figure = matplot::figure(true);
-    /*
-     * prevents flood of GNU Plot errors
-     *
-     * not a fix but works
-     */
-    figure->backend()->run_command("unset warnings");
-
+    const auto figure = detail::make_figure(name);
     const auto axes = matplot::gca();
     // Keep the earlier lines on the axes when adding another body or the endpoint markers.
     axes->hold(true);
@@ -65,13 +59,6 @@ void Physix::Plot::trajectory(const std::vector<Trajectory>& paths, const Option
         }
     }
 
-    if (is_3d)
-    {
-        // Apply the Z label and camera once, after all the paths are drawn.
-        axes->zlabel(detail::plot_text(options.z_label));
-        axes->view(options.azimuth, options.elevation);
-    }
-
     if (!final_positions.x.empty())
     {
         // Draw all the endpoints together as one scatter series on the same axes.
@@ -85,29 +72,24 @@ void Physix::Plot::trajectory(const std::vector<Trajectory>& paths, const Option
         }
     }
 
-    axes->title(detail::plot_text(options.title));
-    axes->xlabel(detail::plot_text(options.x_label));
-    axes->ylabel(detail::plot_text(options.y_label));
+    detail::apply_axes_options(axes, options);
     // Equal axis scaling keeps the plot from stretching the orbit.
     axes->axis(matplot::equal);
 
-    if (wait)
-    {
-        figure->show();
-    }
-    else
-    {
-        figure->draw();
-    }
+    detail::display_figure(figure, wait);
 }
 
-void Physix::Plot::trajectories(std::span<const std::vector<Trajectory>> path_sets, const Options& options)
+void Physix::Plot::trajectories(std::span<const std::string_view> names, std::span<const std::vector<Trajectory>> path_sets, const Options& options)
 {
-    // display the plot for each path
-    for (const auto& paths : path_sets)
-    {
-        trajectory(paths, options, false);
-    }
+   if (names.size() != path_sets.size())
+   {
+       throw std::invalid_argument("Each plot needs one figure name");
+   }
+   
+   for (std::size_t i = 0; i < path_sets.size(); ++i)
+   {
+       trajectory(names[i], path_sets[i], options, false);
+   }
     
     std::cin.get();
 

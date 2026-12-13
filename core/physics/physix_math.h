@@ -9,6 +9,9 @@
 #include "orbital/orbital_calculations.h"
 #include "projectile/projectile_calculations.h"
 
+#include <array>
+#include <cstddef>
+#include <optional>
 #include <vector>
 
 class ParticleBatch;
@@ -38,11 +41,24 @@ namespace sim
      */
     double compute_total_energy(const ParticleBatch& batch, double steps);
 
-    /*
-     * 
-     */
+    /** @brief Body slots in the particle batch for a relative orbit. */
+    struct OrbitPair
+    {
+        std::size_t primary;
+        std::size_t secondary;
+    };
 
-    
+    /** @brief Instantaneous two-body estimates from the relative state. */
+    struct OrbitalElements
+    {
+        double eccentricity;
+        std::optional<double> period; ///< Present for a bound orbit, in simulation time units.
+    };
 
+    /** @brief Returns the total angular momentum about the center of mass. */
+    std::array<double, 3> compute_angular_momentum(const ParticleBatch& batch);
+
+    /** @brief Estimates eccentricity and period for the selected pair. */
+    OrbitalElements compute_orbital_elements(const ParticleBatch& batch, double G, OrbitPair pair);
 }
 

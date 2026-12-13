@@ -1,21 +1,25 @@
 /**
  * @file
- * @brief Records particle positions during a simulation run.
+ * @brief Records particle positions and diagnostics during a simulation run.
  */
 #pragma once
 
 #include "system.h"
 
+#include <array>
 #include <cstddef>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
-/** @brief Stores the time and positions for each saved simulation sample. */
+/** @brief Stores positions and diagnostics indexed by saved sample. */
 struct PositionHistory
 {
     std::vector<double> times; ///< Simulation time of each saved sample.
     std::vector<Physix::Plot::PositionSnapshot> snapshots; ///< Positions at the matching index in times.
     std::vector<double> energies;
+    std::vector<std::array<double, 3>> angular_momenta;
+    std::vector<sim::OrbitalElements> orbits; ///< Empty when no orbit is selected.
 };
 
 /**
@@ -25,11 +29,13 @@ struct PositionHistory
  * @param dt Duration of one simulation step.
  * @param steps Total number of integration steps to take.
  * @param save_every Number of completed steps between saved samples.
+ * @param orbit Body slots to sample for eccentricity and period, if selected.
  * @return The starting sample and the samples saved at the requested interval.
  * @throws std::invalid_argument If save_every is zero.
  */
 inline PositionHistory record_position(System<double> system, const Integrator& integrator,
-        double dt, std::size_t steps, std::size_t save_every)
+        double dt, std::size_t steps, std::size_t save_every,
+        std::optional<sim::OrbitPair> orbit = std::nullopt)
 {
     if (save_every == 0)
     {
@@ -38,13 +44,18 @@ inline PositionHistory record_position(System<double> system, const Integrator& 
     }
 
     PositionHistory history;
-    /*
-     * Record the starting state before taking a step. Save the time and
-     * positions together so they can be read using the same index.
-     */
-    history.times.push_back(system.time());
-    history.energies.push_back(system.total_energy());
-    history.snapshots.push_back(system.snapshotPositions());
+    // Save all measurements together so they share the same sample index.
+    const auto save_sample = [&]
+    {
+        history.times.push_back(system.time());
+        history.energies.push_back(system.total_energy());
+        history.snapshots.push_back(system.snapshotPositions());
+        history.angular_momenta.push_back(system.angular_momentum());
+        if (orbit)
+            history.orbits.push_back(system.orbital_elements(*orbit));
+    };
+
+    save_sample();
 
     for (std::size_t step = 0; step < steps; ++step)
     {
@@ -52,11 +63,7 @@ inline PositionHistory record_position(System<double> system, const Integrator& 
 
         // step starts at zero. Adding one counts the steps already taken.
         if ((step + 1) % save_every == 0)
-        {
-            history.times.push_back(system.time());
-            history.energies.push_back(system.total_energy());
-            history.snapshots.push_back(system.snapshotPositions());
-        }
+            save_sample();
     }
 
     return history;

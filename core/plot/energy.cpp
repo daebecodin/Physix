@@ -3,6 +3,7 @@
  */
 
 #include "plot/energy.h"
+#include "plot/plot_figure.h"
 #include <cmath>
 #include <stdexcept>
 #include <matplot/matplot.h>
@@ -50,20 +51,12 @@ namespace Physix::Plot
             errors.push_back(compute_relative_evergy_error(energies[i], initial_energy));
         }
 
-        const auto figure = matplot::figure(true);
-        figure->backend()->run_command("unset warnings");
+        const auto figure = detail::make_figure();
         const auto axes = matplot::gca();
         axes->plot(times, errors);
         axes->xlabel("Time");
         axes->ylabel("Relative energy error");
 
-        if (wait)
-        {
-            figure->show();
-        }
-        else
-        {
-            figure->draw();
-        }
+        detail::display_figure(figure, wait);
     }
 }

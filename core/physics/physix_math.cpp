@@ -12,6 +12,7 @@
 #include <cmath>
 #include <iostream>
 #include <numbers>
+#include <numeric>
 #include <stdexcept>
 #include <particle/particle.h>
 #include <span>
@@ -20,6 +21,14 @@ namespace Gravity = Physix::GravitationalForces;
 
 namespace
 {
+    std::array<double, 3> cross_product(const std::array<double, 3>& a,
+                                      const std::array<double, 3>& b)
+    {
+        return {a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0]};
+    }
+
     /**
      * @brief Computes the squared Euclidean magnitude of a vector.
      * @tparam Real Component type.
@@ -398,6 +407,90 @@ namespace sim
         double energy {kinetic_energy + potential_energy};
 
         return energy;
+    }
+
+    std::array<double, 3> compute_angular_momentum(const ParticleBatch& batch)
+    {
+        const auto masses = batch.masses();
+        const double total_mass = std::accumulate(masses.begin(), masses.end(), 0.0);
+        if (total_mass == 0.0)
+        {
+            if (std::any_of(masses.begin(), masses.end(), [](double mass) { return mass != 0.0; }))
+                throw std::invalid_argument("Center of mass is undefined for zero total mass.");
+            return {};
+        }
+
+        const auto x = batch.x();
+        const auto y = batch.y();
+        const auto z = batch.z();
+        const auto vx = batch.vx();
+        const auto vy = batch.vy();
+        const auto vz = batch.vz();
+        std::array<double, 3> center {};
+        std::array<double, 3> center_velocity {};
+
+        for (std::size_t i = 0; i < masses.size(); ++i)
+        {
+            const double weight = masses[i] / total_mass;
+            center[0] += weight * x[i];
+            center[1] += weight * y[i];
+            center[2] += weight * z[i];
+            center_velocity[0] += weight * vx[i];
+            center_velocity[1] += weight * vy[i];
+            center_velocity[2] += weight * vz[i];
+        }
+
+        // Measure positions and velocities in the center-of-mass frame.
+        std::array<double, 3> angular_momentum {};
+        for (std::size_t i = 0; i < masses.size(); ++i)
+        {
+            const auto specific_momentum = cross_product(
+                {x[i] - center[0], y[i] - center[1], z[i] - center[2]},
+                {vx[i] - center_velocity[0], vy[i] - center_velocity[1], vz[i] - center_velocity[2]});
+            for (std::size_t axis = 0; axis < angular_momentum.size(); ++axis)
+                angular_momentum[axis] += masses[i] * specific_momentum[axis];
+        }
+
+        return angular_momentum;
+    }
+
+    OrbitalElements compute_orbital_elements(const ParticleBatch& batch, double G, OrbitPair pair)
+    {
+        const auto masses = batch.masses();
+        const auto i = pair.primary;
+        const auto j = pair.secondary;
+        if (i == j || i >= masses.size() || j >= masses.size())
+            throw std::invalid_argument("Select two distinct body slots for the orbit.");
+
+        const double mu = G * (masses[i] + masses[j]);
+        const std::array position{batch.x()[j] - batch.x()[i], batch.y()[j] - batch.y()[i],
+                                  batch.z()[j] - batch.z()[i]};
+        const std::array velocity{batch.vx()[j] - batch.vx()[i], batch.vy()[j] - batch.vy()[i],
+                                  batch.vz()[j] - batch.vz()[i]};
+        const double radius = std::hypot(position[0], position[1], position[2]);
+        if (radius == 0.0 || !std::isfinite(radius) || mu <= 0.0 || !std::isfinite(mu))
+            throw std::invalid_argument("Orbital elements require finite separation and positive gravity.");
+
+        // The eccentricity vector uses the instantaneous relative state.
+        auto eccentricity_vector = cross_product(velocity, cross_product(position, velocity));
+        for (std::size_t axis = 0; axis < eccentricity_vector.size(); ++axis)
+            eccentricity_vector[axis] = eccentricity_vector[axis] / mu - position[axis] / radius;
+
+        OrbitalElements elements{std::hypot(eccentricity_vector[0], eccentricity_vector[1],
+                                           eccentricity_vector[2]), std::nullopt};
+        const double energy = 0.5 * squaredMagnitude(velocity[0], velocity[1], velocity[2]) - mu / radius;
+        if (!std::isfinite(elements.eccentricity) || !std::isfinite(energy))
+            throw std::invalid_argument("Orbital elements require a finite state.");
+        if (energy < 0.0 && elements.eccentricity < 1.0)
+        {
+            const double semi_major_axis = -0.5 * mu / energy;
+            const double period = 2.0 * std::numbers::pi * semi_major_axis *
+                                  std::sqrt(semi_major_axis / mu);
+            if (std::isfinite(period) && period > 0.0)
+                elements.period = period;
+        }
+
+        return elements;
     }
 
     template void ode_n_body_first_order<float>(

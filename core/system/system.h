@@ -126,6 +126,12 @@ class System
          */
         double total_energy() const;
 
+        /** @brief Returns the angular momentum about the center of mass. */
+        std::array<double, 3> angular_momentum() const;
+
+        /** @brief Estimates the selected pair's eccentricity and orbital period. */
+        sim::OrbitalElements orbital_elements(sim::OrbitPair pair) const;
+
         /**
          * @brief Builds a system with a batch of the supplied particles.
          * @param particles Initial conditions for each particle.
@@ -289,6 +295,18 @@ template <class Real>
 double System<Real>::total_energy() const
 {
     return sim::compute_total_energy(particles, G_);
+}
+
+template <class Real>
+std::array<double, 3> System<Real>::angular_momentum() const
+{
+    return sim::compute_angular_momentum(particles);
+}
+
+template <class Real>
+sim::OrbitalElements System<Real>::orbital_elements(sim::OrbitPair pair) const
+{
+    return sim::compute_orbital_elements(particles, G_, pair);
 }
 
 

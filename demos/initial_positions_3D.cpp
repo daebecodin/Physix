@@ -10,13 +10,15 @@
 #include "integrators/euler.h"
 #include "system/simulation.h"
 #include "plot/paths.h"
+#include <string_view>
+#include <vector>
 
 int main() 
 {
     /*
      * 
      */
-    const Preset preset = Preset::SunEarth;
+    const Preset preset = Preset::SolarSystem;
     auto system = System<double>::build_preset(preset);
 
     // chosen integrator
@@ -46,8 +48,9 @@ int main()
 
     // plot trajectory
     const std::vector<std::vector<Physix::Plot::Trajectory>> plots {path1, path2, path3};
+    const std::vector<std::string_view> names {"Forward Euler", "Leapfrog", "RK4"};
 
-    Physix::Plot::trajectories(plots, options);
+    Physix::Plot::trajectories(names, plots, options);
 
 
     return 0;

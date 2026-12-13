@@ -43,6 +43,8 @@ namespace Physix::Plot {
         float azimuth = 40.0f; ///< 3D view azimuth in degrees.
         float elevation = 35.0f; ///< 3D view elevation in degrees.
         std::vector<PointStyle> points {}; ///< One style per particle in insertion order, or empty for defaults.
+        /// XYZ offset from the plot center toward the camera. Overrides the angles in 3D.
+        std::optional<std::array<float, 3>> camera_offset {};
     };
 
     /*

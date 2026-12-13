@@ -2,7 +2,6 @@
  * 
  */
 
-#include "system.h"
 #include "trajectory.h"
 
 namespace Physix::Plot 

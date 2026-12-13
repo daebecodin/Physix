@@ -29,5 +29,20 @@ namespace sim
      * evaluated pair has zero squared separation after adding softening.
      */
     void computeAccel(const ParticleBatch& batch, double G, std::vector<double>& acceleration,
-                      double softening = 0.0);
+            double softening = 0.0);
+
+
+    /*
+     * @brief Compute the total energy of a system
+     * Total energy is the difference of kinetic (KE) and potential (PE)
+     */
+    double compute_total_energy(const ParticleBatch& batch, double steps);
+
+    /*
+     * 
+     */
+
+    
+
 }
+

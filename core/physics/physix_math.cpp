@@ -13,6 +13,8 @@
 #include <iostream>
 #include <numbers>
 #include <stdexcept>
+#include <particle/particle.h>
+#include <span>
 
 namespace Gravity = Physix::GravitationalForces;
 
@@ -354,6 +356,48 @@ namespace sim
             {
                 std::copy(value.begin(), value.end(), acceleration.begin() + 3 * i);
             });
+    }
+
+    /*
+     * @brief Total energy is the sum of kinetic and signed potential energy
+     *
+     * @param batch System particles
+     * @param G Gravitational constant
+     */
+    double compute_total_energy(const ParticleBatch& batch, double G)
+    {
+        double kinetic_energy {};
+        double potential_energy {};
+        const auto masses = batch.masses();
+
+        auto x = batch.x();
+        auto y = batch.y();
+        auto z = batch.z();
+
+        auto vx = batch.vx();
+        auto vy = batch.vy();
+        auto vz = batch.vz();
+        
+        for (std::size_t i = 0; i < masses.size(); ++i)
+        {
+            kinetic_energy += 0.5 * masses[i] * squaredMagnitude(vx[i], vy[i], vz[i]);
+
+            for (std::size_t j = i + 1; j < masses.size(); ++j)
+            {
+                auto x_diff = x[j] - x[i];
+                auto y_diff = y[j] - y[i];
+                auto z_diff = z[j] - z[i];
+
+                auto r = Physix::Orbital::distanceMagnitude(x_diff, y_diff, z_diff);
+
+
+                potential_energy -= G * masses[i] * masses[j] / r;         
+            }
+        }
+
+        double energy {kinetic_energy + potential_energy};
+
+        return energy;
     }
 
     template void ode_n_body_first_order<float>(

@@ -15,6 +15,7 @@ struct PositionHistory
 {
     std::vector<double> times; ///< Simulation time of each saved sample.
     std::vector<Physix::Plot::PositionSnapshot> snapshots; ///< Positions at the matching index in times.
+    std::vector<double> energies;
 };
 
 /**
@@ -28,7 +29,7 @@ struct PositionHistory
  * @throws std::invalid_argument If save_every is zero.
  */
 inline PositionHistory record_position(System<double> system, const Integrator& integrator,
-                                       double dt, std::size_t steps, std::size_t save_every)
+        double dt, std::size_t steps, std::size_t save_every)
 {
     if (save_every == 0)
     {
@@ -42,6 +43,7 @@ inline PositionHistory record_position(System<double> system, const Integrator& 
      * positions together so they can be read using the same index.
      */
     history.times.push_back(system.time());
+    history.energies.push_back(system.total_energy());
     history.snapshots.push_back(system.snapshotPositions());
 
     for (std::size_t step = 0; step < steps; ++step)
@@ -52,6 +54,7 @@ inline PositionHistory record_position(System<double> system, const Integrator& 
         if ((step + 1) % save_every == 0)
         {
             history.times.push_back(system.time());
+            history.energies.push_back(system.total_energy());
             history.snapshots.push_back(system.snapshotPositions());
         }
     }

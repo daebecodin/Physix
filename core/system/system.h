@@ -121,6 +121,11 @@ class System
          */
         void plot(const Physix::Plot::Options& options = {}) const;
 
+        /*
+         * @brief Returns total energy of a system
+         */
+        double total_energy() const;
+
         /**
          * @brief Builds a system with a batch of the supplied particles.
          * @param particles Initial conditions for each particle.
@@ -279,6 +284,13 @@ inline void System<Real>::plot(const Physix::Plot::Options& options) const
 {
     snapshotPositions().plot(options);
 }
+
+template <class Real>
+double System<Real>::total_energy() const
+{
+    return sim::compute_total_energy(particles, G_);
+}
+
 
     template <class Real>
 inline System<Real> System<Real>::build(std::span<const ParticleInitialConditions> particles, Real G, Real C )

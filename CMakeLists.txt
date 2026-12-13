@@ -20,6 +20,8 @@ find_package(Matplot++ CONFIG REQUIRED)
 target_sources(physix PRIVATE
     core/plot/position_plot.cpp
     core/plot/trajectory.cpp
+    core/plot/energy.cpp
+    core/plot/plot_runs.cpp
 )
 target_link_libraries(physix PRIVATE Matplot++::matplot)
 

@@ -57,8 +57,11 @@ namespace
         return curves;
     }
 
-    void draw_performance_curve(const matplot::axes_handle& axes, std::string_view name,
-                                std::vector<PerformancePoint>& points, std::string_view style)
+    void draw_performance_curve(
+            const matplot::axes_handle& axes, 
+            std::string_view name,
+            std::vector<PerformancePoint>& points,
+            std::string_view style)
     {
         std::ranges::sort(points, {}, &PerformancePoint::dt);
         std::vector<double> energy_errors;
@@ -221,12 +224,6 @@ namespace Physix::Plot
         {
             throw std::invalid_argument("Nothing to plot");
         }
-
-        const auto& history = comparisons.front().history;
-
-        
-
-        
 
     }
 }

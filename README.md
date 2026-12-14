@@ -2,24 +2,39 @@
 
 ## Overview
 
-Physix is a C++20 N-body simulator for computational astrophysics. It models
-motion under mutual Newtonian gravity. The goal is a reusable workflow for
-setting up particle systems, choosing integrators, and recording trajectories
-for analysis and visualization.
+Physix is a C++20 project for computational astrophysics. Its current core
+simulates particle systems under mutual Newtonian gravity. The goal is a
+reusable workflow for setting up simulations, choosing integrators, measuring
+quantities relevant to an experiment, and plotting the results.
 
-## Features (current)
+## Current workflow
 
-- Direct pairwise gravity with a configurable gravitational constant and
-  fixed-step Forward Euler, Leapfrog, and fourth-order Runge–Kutta (RK4) integration.
-- Sun–Earth, Earth–Moon, and nine-body Solar System presets, plus custom
-  initial conditions through [`System::build()`](core/system/system.h). The
-  presets use JPL Horizons state vectors for January 1, 2026 at 00:00 TDB,
-  in astronomical units (AU), days, and solar masses.
-- In-memory output through [`record_position()`](core/system/simulation.h).
-  It saves the time and XYZ positions for the initial state and then at a fixed
-  interval measured in integration steps.
-- Static 2D and 3D scatter and trajectory plots using Matplot++. The demos
-  display the recorded paths with a marker at each body's final position.
+1. **Set up** a system with [`System::build()`](core/system/system.h) and your
+   own particle masses, positions, and velocities, or use `System::build_preset()`
+   for Sun–Earth, Earth–Moon, or the Sun and eight planets. The
+   [presets](core/constants/solar_system_constants.h) use JPL Horizons state
+   vectors for January 1, 2026 at 00:00 TDB, in AU, days, and solar masses.
+   Custom systems supply a gravitational constant that matches their units.
+2. **Run** with Forward Euler, kick–drift–kick Leapfrog, or fourth-order
+   Runge–Kutta (RK4). Each run uses a fixed timestep and direct pairwise gravity.
+3. **Measure** with [`record_position()`](core/system/simulation.h), which
+   advances a copy of the starting system. It stores time, XYZ positions,
+   total energy, and angular momentum about the center of mass in memory.
+   Select a pair of bodies to also record eccentricity and orbital period when
+   available. Sampling starts at the initial state and repeats every `save_every`
+   steps, so the final step is saved only when it lands on that interval.
+4. **Plot** static 2D or 3D positions and trajectories, relative energy error,
+   angular momentum and its drift, or changes in the selected pair's
+   eccentricity and orbital period. Matplot++ renders the figures through Gnuplot.
+
+The current solver uses unsoftened point-mass gravity. The cost of each force
+evaluation grows quadratically with particle count, and the recorder provides
+a fixed set of measurements in memory.
+
+For custom measurements, [`System::snapshotPositions()`](core/system/system.h)
+and `x()`, `y()`, and `z()` read the particle state advanced by the solver.
+The older `size()`, `positions()`, and `velocities()` accessors still read
+separate storage and can return empty or stale data.
 
 ## Build and run
 
@@ -48,51 +63,30 @@ cmake --build build/release --parallel 4
 
 | Demo | Regular build | Release build |
 | --- | --- | --- |
-| 2D Solar System | `./build/initial_positions_2D` | `./build/release/initial_positions_2D` |
-| 3D Sun–Earth | `./build/initial_positions_3D` | `./build/release/initial_positions_3D` |
+| [2D Solar System](demos/initial_positions_2D.cpp) | `./build/initial_positions_2D` | `./build/release/initial_positions_2D` |
+| [3D Solar System](demos/initial_positions_3D.cpp) | `./build/initial_positions_3D` | `./build/release/initial_positions_3D` |
+| [Sun–Earth integrator benchmark](demos/orbit_diagnostics.cpp) | `./build/orbit_diagnostics` | `./build/release/orbit_diagnostics` |
 
-Both demos simulate about 200 years with a timestep of 0.1 days. The 2D demo
-compares Forward Euler and Leapfrog, recording positions every half day. The
-3D demo also runs RK4 and records positions once per day. Both include the
-initial positions.
+Both Solar System demos simulate 200 years at a timestep of 0.1 days and mark
+each body's last saved position. The 2D demo compares Forward Euler and
+Leapfrog with trajectory and relative energy error plots, sampling every half
+day. The 3D demo plots trajectories for Forward Euler, Leapfrog, and RK4,
+sampling once per day.
+
+The benchmark runs all three integrators on the same Sun–Earth initial state
+for 3,650 days across 12 timesteps. Each point plots the median integration
+runtime of five trials against the final relative energy error
+`abs((E_final - E_initial) / E_initial)` on logarithmic axes. Timing covers the
+integration loop, with the initial state copied before each trial.
 
 See [COMMANDS.md](COMMANDS.md) for rebuilding individual demos and selecting
 Release with a multi-config generator.
 
-## Currently working on
-
-### Adding new integrators
-
-- Add Gauss-Radau.
-- Add adaptive time stepping
-
-## TODO
-
-- [ ] [Implement Gauss-Radau](docs/todo/gauss-radau.md)
-- [ ] [Report simulation settings and run statistics](docs/todo/simulation-summary.md)
-
 ## Future improvements
 
-### Integration methods
-
-- Add further integrators as simulation accuracy and stability needs change.
-
-### Data and I/O
-
-- Add HDF5 output for simulation snapshots. The plan is to store positions,
-  velocities, masses, and simulation times in structured, compressed binary
-  datasets that scale to large particle counts. Python users could read the
-  data with `h5py`, and other HDF5 tools could use it for analysis and plotting.
-
-### Performance
-
-- Add SIMD vectorization.
-
-### Visualization
-
-- Animate plots from saved simulation samples.
-- Render the simulation in real time in 3D using SDL3.
-
-### Physics
-
-- Add smoothed-particle hydrodynamics (SPH).
+- Support experiment-defined measurements and HDF5 output for simulation snapshots.
+- Add [run summaries](docs/todo/simulation-summary.md) and improve
+  [duration and sampling controls](docs/todo/todo.md).
+- Add Gauss–Radau integration and adaptive timesteps.
+- Add SIMD vectorization and smoothed-particle hydrodynamics (SPH).
+- Animate saved samples and add real-time 3D visualization with SDL3.

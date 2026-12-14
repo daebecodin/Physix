@@ -1,10 +1,10 @@
+#pragma once
 /*
  * 
  */
 
 #include "integrators/integrator.h"
 #include <span>
-#include <vector>
 
 namespace math
 {

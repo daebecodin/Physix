@@ -3,19 +3,80 @@
 #include "plot/plot_text.h"
 #include <matplot/matplot.h>
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cmath>
 #include <iomanip>
 #include <limits>
+#include <map>
 #include <sstream>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace
 {
+    struct PerformancePoint
+    {
+        double dt;
+        double log_energy_error;
+        double log_runtime_seconds;
+    };
+
+    using PerformanceCurves = std::map<std::string, std::vector<PerformancePoint>>;
+
     void check_samples(const PositionHistory& history, std::size_t count)
     {
         if (history.times.empty() || history.times.size() != count)
             throw std::invalid_argument("Each saved time needs one diagnostic sample.");
+    }
+
+    PerformanceCurves group_performance_points(std::span<const IntegratorBenchmarkResult> timings)
+    {
+        if (timings.empty())
+            throw std::invalid_argument("Provide at least one integrator benchmark result.");
+
+        PerformanceCurves curves;
+        for (const auto& timing : timings)
+        {
+            const double error = timing.final_relative_energy_error;
+            if (!std::isfinite(error) || error <= 0.0 ||
+                !std::isfinite(timing.milliseconds) || timing.milliseconds <= 0.0 ||
+                !std::isfinite(timing.dt) || timing.dt <= 0.0)
+            {
+                throw std::invalid_argument(
+                    "Integrator performance requires positive, finite energy errors, runtimes, and timesteps.");
+            }
+
+            // Transform before Matplot++ serializes the data so tiny errors retain their precision.
+            // Subtracting three from log10(milliseconds) converts the runtime to log10(seconds).
+            curves[timing.name].push_back({timing.dt, std::log10(error), std::log10(timing.milliseconds) - 3.0});
+        }
+
+        return curves;
+    }
+
+    void draw_performance_curve(const matplot::axes_handle& axes, std::string_view name,
+                                std::vector<PerformancePoint>& points, std::string_view style)
+    {
+        std::ranges::sort(points, {}, &PerformancePoint::dt);
+        std::vector<double> energy_errors;
+        std::vector<double> runtimes;
+        energy_errors.reserve(points.size());
+        runtimes.reserve(points.size());
+        for (const auto& point : points)
+        {
+            energy_errors.push_back(point.log_energy_error);
+            runtimes.push_back(point.log_runtime_seconds);
+        }
+
+        const auto curve = axes->plot(energy_errors, runtimes, style);
+        curve->display_name(Physix::Plot::detail::plot_text(name));
+        curve->color(matplot::color::black);
+        curve->marker_face(true);
+        curve->marker_size(8.0f);
+        curve->line_width(1.5f);
     }
 }
 
@@ -82,31 +143,34 @@ namespace Physix::Plot
         detail::display_figure(figure, wait);
     }
 
-    void integrator_runtime(std::span<const IntegratorTiming> timings, bool wait)
+    void integrator_performance(std::span<const IntegratorBenchmarkResult> timings, bool wait)
     {
-        if (timings.empty())
-            throw std::invalid_argument("Provide at least one integrator timing.");
-
-        std::vector<double> positions;
-        std::vector<double> durations;
-        std::vector<std::string> names;
-        positions.reserve(timings.size());
-        durations.reserve(timings.size());
-        names.reserve(timings.size());
-        for (const auto& timing : timings)
+        auto curves = group_performance_points(timings);
+        const auto figure = detail::make_figure("Integrator performance", /*suppress_warnings=*/true);
+        figure->size(800, 500);
+        figure->color(matplot::color::white);
+        figure->font("Times");
+        figure->font_size(12.0f);
+        const auto axes = matplot::gca();
+        axes->position({0.14f, 0.16f, 0.82f, 0.78f});
+        axes->box(true);
+        axes->grid(false);
+        axes->minor_grid(false);
+        axes->hold(true);
+        constexpr std::array<std::string_view, 4> styles{"--o", ":s", "-v", "-.d"};
+        std::size_t index = 0;
+        for (auto& [name, points] : curves)
         {
-            positions.push_back(static_cast<double>(positions.size() + 1));
-            durations.push_back(timing.milliseconds);
-            names.push_back(detail::plot_text(timing.name));
+            draw_performance_curve(axes, name, points, styles[index % styles.size()]);
+            ++index;
         }
 
-        const auto figure = detail::make_figure();
-        const auto axes = matplot::gca();
-        axes->bar(positions, durations);
-        axes->xticks(positions);
-        axes->xticklabels(names);
-        axes->xlabel("Integrator");
-        axes->ylabel("Median stepping time (ms)");
+        axes->xtickformat("10^{%g}");
+        axes->ytickformat("10^{%g}");
+        axes->xlabel("|(E_f - E_0) / E_0|");
+        axes->ylabel("Median runtime (s)");
+        const auto legend = matplot::legend(axes, true);
+        legend->location(matplot::legend::general_alignment::bottomleft);
         detail::display_figure(figure, wait);
     }
 
@@ -148,6 +212,7 @@ namespace Physix::Plot
         period_axes->ylabel("Orbital period change (ppm)");
         detail::display_figure(figure, wait);
     }
+
 
     void plot(std::span<const AngularMomentumRun> comparisons)
     {

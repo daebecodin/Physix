@@ -21,8 +21,13 @@ namespace Physix::Plot
     /** @brief Plots log10 relative angular momentum drift for each labeled run. */
     void angular_momentum_conservation(std::span<const AngularMomentumRun> runs, bool wait = true);
 
-    /** @brief Plots median stepping runtime for each integrator in milliseconds. */
-    void integrator_runtime(std::span<const IntegratorTiming> timings, bool wait = true);
+    /**
+     * @brief Plots median integration runtime in seconds against final relative energy error on log scales.
+     * @param timings Benchmark results grouped into curves by name and ordered by timestep.
+     * @param wait Whether to wait for the figure to close.
+     * @throws std::invalid_argument If the results are empty or contain nonpositive or nonfinite values.
+     */
+    void integrator_performance(std::span<const IntegratorBenchmarkResult> timings, bool wait = true);
 
     /** @brief Plots changes in eccentricity and period against elapsed orbital periods. */
     void eccentricity_evolution(const PositionHistory& history, bool wait = true);

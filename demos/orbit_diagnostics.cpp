@@ -6,71 +6,38 @@
 #include "integrators/rk4.h"
 #include "plot/diagnostics.h"
 #include "system/integrator_benchmark.h"
-#include "system/simulation.h"
 
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <iostream>
+#include <functional>
 #include <vector>
 
 int main()
 {
     const auto system = System<double>::build_preset(Preset::SunEarth);
-    const orbit::OrbitPair sun_earth{0, 1};
 
     const math::EulerIntegrator euler;
     const math::LeapfrogIntegrator leapfrog;
     const math::RK4Integrator rk4;
 
-    const std::array schemes
+    const std::array<std::reference_wrapper<const math::Integrator>, 3> schemes
     {
-        NamedIntegrator{"Leapfrog", leapfrog},
-        NamedIntegrator{"Forward Euler", euler},
-        NamedIntegrator{"RK4", rk4}
+        leapfrog, euler, rk4
     };
-    constexpr std::array timesteps{0.1, 0.5};
-    constexpr double duration_days = 3650.0;
-    constexpr double sample_days = 1.0;
 
-    // Reserve storage so the comparisons can keep references to the histories.
-    const auto run_count = schemes.size() * timesteps.size();
-    std::vector<PositionHistory> histories;
-    std::vector<Physix::Plot::AngularMomentumRun> comparisons;
-    histories.reserve(run_count);
-    comparisons.reserve(run_count);
+    constexpr std::array timesteps{0.025, 0.05, 0.1, 0.2, 0.4, 0.5,
+                                   1.0, 2.0, 2.5, 5.0, 10.0, 12.5};
+    constexpr std::size_t duration_days = 3650.0;
 
-    for (const auto& scheme : schemes)
+    std::vector<IntegratorBenchmarkResult> results;
+
+    for (const double dt : timesteps)
     {
-        for (const auto dt : timesteps)
-        {
-            // Each run covers the same duration and saves once per simulated day.
-            const auto steps = static_cast<std::size_t>(std::lround(duration_days / dt));
-            const auto save_every = static_cast<std::size_t>(std::lround(sample_days / dt));
-            const RecordParams params
-            {
-                .name = scheme.name,
-                .system = system,
-                .integrator = scheme.integrator,
-                .dt = dt,
-                .steps = steps,
-                .save_every = save_every,
-                .orbit = sun_earth
-            };
-            histories.push_back(record_position(params));
-            comparisons.push_back({histories.back(), scheme.name, dt});
-        }
+        const std::size_t steps = std::lround(duration_days / dt);
+        const auto batch = benchmark_integrators(system, schemes, dt, steps);
+        results.insert(results.end(), batch.begin(), batch.end());
     }
 
-    // Use the first run for the figures that show a single orbit history.
-    const auto& reference = comparisons.front();
-    std::cout << "Single-run plots use " << reference.integrator
-              << " with a timestep of " << reference.dt << " days.\n";
-
-    Physix::Plot::angular_momentum(reference.history, false);
-    Physix::Plot::angular_momentum_conservation(comparisons, false);
-    Physix::Plot::eccentricity_evolution(reference.history, false);
-
-    std::cout << "Press Enter to close the plots.\n";
-    std::cin.get();
+    Physix::Plot::integrator_performance(results);
 }

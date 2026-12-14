@@ -31,10 +31,10 @@ The current solver uses unsoftened point-mass gravity. The cost of each force
 evaluation grows quadratically with particle count, and the recorder provides
 a fixed set of measurements in memory.
 
-For custom measurements, [`System::snapshotPositions()`](core/system/system.h)
-and `x()`, `y()`, and `z()` read the particle state advanced by the solver.
-The older `size()`, `positions()`, and `velocities()` accessors still read
-separate storage and can return empty or stale data.
+For custom measurements, [`System`](core/system/system.h) exposes the particle
+count through `size()` and live coordinate and velocity views through `x()`,
+`y()`, `z()` and `vx()`, `vy()`, `vz()`. Use `snapshotPositions()` to keep a copy
+of the current positions.
 
 ## Build and run
 

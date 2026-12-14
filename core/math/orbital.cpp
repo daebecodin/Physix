@@ -1,5 +1,5 @@
 #include "orbital.h"
-#include "constants.h"
+#include "constants/gravity_constants.h"
 #include "gravity_detail.h"
 #include "numerical.h"
 #include "particle.h"
@@ -31,41 +31,6 @@ namespace math
     double circularOrbitSpeed(double attractorMass, double distance)
     {
         return std::sqrt(Physix::GravitationalForces::UNIVERSAL_GRAVITY * attractorMass / distance);
-    }
-
-    Vec3 vectorComponents(double accelerationMagnitude, double dx, double dy, double dz)
-    {
-        const double distance = distanceMagnitude(dx, dy, dz);
-        if (distance == 0)
-            throw std::invalid_argument("Bodies must have non-zero separations");
-        return scaledDirection(accelerationMagnitude, dx, dy, dz, distance);
-    }
-
-    Vec3 gravitationlAcceleration(const Body& attractor, const Body& attracted)
-    {
-        return pointMassAcceleration(
-            attracted.position.data(), attractor.position.data(),
-            Physix::GravitationalForces::UNIVERSAL_GRAVITY * attractor.mass, 0.0);
-    }
-
-    double distanceFromSun(const std::vector<Body>& bodies, std::size_t bodyIndex)
-    {
-        const auto& position = bodies[bodyIndex].position;
-        const auto& sun = bodies[0].position;
-        return distanceMagnitude(position.getX() - sun.getX(),
-                                 position.getY() - sun.getY(),
-                                 position.getZ() - sun.getZ());
-    }
-
-    std::vector<Vec3> systemAccelerations(const std::vector<Body>& bodies)
-    {
-        std::vector<Vec3> accelerations(bodies.size());
-        computeAccelerations(bodies.size(), Physix::GravitationalForces::UNIVERSAL_GRAVITY, 0.0,
-            MasslessSources::Include,
-            [&](std::size_t i) { return bodies[i].position.data(); },
-            [&](std::size_t i) { return bodies[i].mass; },
-            [&](std::size_t i, const std::array<double, 3>& value) { accelerations[i] = value; });
-        return accelerations;
     }
 
     orbit::OrbitalElements compute_orbital_elements(const ParticleBatch& batch, double G,

@@ -27,15 +27,6 @@ if(NOT TARGET physix_pch)
             "$<$<COMPILE_LANG_AND_ID:CXX,AppleClang,Clang,GNU>:-Wall;-Wextra;-Wpedantic>"
     )
 
-    target_include_directories(
-        physix_pch
-        INTERFACE
-            "${PHYSIX_ROOT}/include/physix"
-            "${PHYSIX_ROOT}/include/physix/bodies"
-            "${PHYSIX_ROOT}/include/physix/orbital"
-            "${PHYSIX_ROOT}/include/physix/projectile"
-    )
-
     target_precompile_headers(
         physix_pch
         INTERFACE "${PHYSIX_ROOT}/cmake/pch.h"

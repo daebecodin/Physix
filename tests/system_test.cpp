@@ -40,7 +40,8 @@ int main()
     cout << "\nSystem Tests\n";
 
     cout << "create test\n";
-    System<double> system(0, 1.0, 0.0);
+    System<double> system(1.0, 0.0);
+    assert(system.size() == 0);
     cout << "PASSED\n";
 
     cout << "\nadding test\n";
@@ -50,6 +51,7 @@ int main()
     cout << "PASSED\n";
 
     cout << "\nsize test\n";
+    assert(system.size() == 2);
     assert(system.x().size() == 2);
     assert(system.y().size() == 2);
     assert(system.z().size() == 2);
@@ -81,7 +83,8 @@ int main()
         {7.0, 8.0, 9.0},
         {0, 0, 0}
     };
-    auto sp3 = system.add(p3);
+    system.add(p3);
+    assert(system.size() == 3);
     assert(saved.x.size() == 2);
     assert(saved.y.size() == 2);
     assert(saved.z.size() == 2);
@@ -105,6 +108,20 @@ int main()
     assert(live_z.size() == 3);
     assert(live_z[2] == p3.position[2]);
 
+    cout << "PASSED\n";
+
+    cout << "\nSun–Earth preset test\n";
+    auto sun_earth = System<double>::build_preset(Preset::SunEarth);
+    assert(sun_earth.size() == 2);
+    assert(sun_earth.vx().size() == sun_earth.size());
+    assert(sun_earth.vy().size() == sun_earth.size());
+    assert(sun_earth.vz().size() == sun_earth.size());
+    assert(sun_earth.vx()[1] == Physix::InitialConditions::Earth.velocity[0]);
+    assert(sun_earth.vy()[1] == Physix::InitialConditions::Earth.velocity[1]);
+    assert(sun_earth.vz()[1] == Physix::InitialConditions::Earth.velocity[2]);
+    sun_earth.step(0.1, math::RK4Integrator{});
+    assert(sun_earth.size() == 2);
+    assert(sun_earth.vx()[1] != Physix::InitialConditions::Earth.velocity[0]);
     cout << "PASSED\n";
 
     cout << "\nSolar System preset test\n";

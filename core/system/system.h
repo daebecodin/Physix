@@ -3,7 +3,6 @@
  * @brief N-body system state and time stepping.
  */
 #pragma once
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -30,42 +29,29 @@ enum class Preset
 };
 
 /**
- * @brief Owns the packed position and velocity state used by the N-body step.
- * @tparam Real Scalar type used for the packed state and time.
+ * @brief Owns the particle batch and advances it under mutual gravity.
+ * @tparam Real Scalar type for time and the system constants. Particle coordinates use double.
  */
 template <class Real>
 class System
 {
     public:
-        using real_type = Real; // precision type to be used in the simulation
+        using real_type = Real;
 
         /**
-         * @brief Creates a fixed-size packed system with zero-initialized state.
-         * @param N Number of bodies in the packed state.
+         * @brief Creates an empty system with its simulation clock set to zero.
          * @param G Gravitational constant used by the step.
          * @param C Speed of light to store with the system.
          */
-        System(std::size_t N, Real G, Real C);
+        System(Real G, Real C);
 
         /**
-         * @brief Replaces the packed state values for all bodies.
-         * @param pos Positions as one xyz triple per body.
-         * @param vel Velocities as one xyz triple per body.
-         * @param m One mass per body.
-         * @param r One radius per body.
-         * @throws std::invalid_argument If a buffer has the wrong length.
-         */
-        void set_state(const std::vector<Real>& pos,
-                const std::vector<Real>& vel,
-                const std::vector<Real>& m,
-                const std::vector<Real>& r);
-        /**
-         * @brief Advances the packed state and clock by one forward Euler step.
+         * @brief Advances the particle state and clock by one integration step.
          * @param dt Duration of the step.
          * @param integrator Chosen integration algorithm.
          * @throws std::invalid_argument If a nonzero-mass source overlaps another body.
          */
-        void step(Real dt, const math::Integrator&);
+        void step(Real dt, const math::Integrator& integrator);
 
         /**
          * @brief Sets the gravitational constant used by later steps.
@@ -81,37 +67,32 @@ class System
         Real time() const;
 
         /**
-         * @brief Reads the count of bodies used by the packed solver.
-         * @return The body count established at construction.
+         * @brief Returns the current number of particles in the system.
          */
         std::size_t size() const;
-
-        /**
-         * @brief Borrows the current packed positions.
-         * @return A read-only view of one xyz position triple per body.
-         */
-        std::span<const Real> positions() const;
-
-        /**
-         * @brief Borrows the current packed velocities.
-         * @return A read-only view of one xyz velocity triple per body.
-         */
-        std::span<const Real> velocities() const;
 
         /**
          * @brief Adds a particle to the owned ParticleBatch.
          * @param p Initial conditions for the particle.
          * @return The ID assigned by the batch.
-         * @note The packed state used by step() is populated separately via set_state() or Problem.
          */
         ParticleId add(const ParticleInitialConditions& p);
 
-        /*
-         * read only position views
+        /**
+         * @brief Borrows the current x coordinates in particle order.
+         * @details Reacquire all coordinate and velocity views after add().
          */
         std::span<const double> x() const;
+        /** @brief Borrows the current y coordinates in particle order. */
         std::span<const double> y() const;
+        /** @brief Borrows the current z coordinates in particle order. */
         std::span<const double> z() const;
+        /** @brief Borrows the current x velocities in particle order. */
+        std::span<const double> vx() const;
+        /** @brief Borrows the current y velocities in particle order. */
+        std::span<const double> vy() const;
+        /** @brief Borrows the current z velocities in particle order. */
+        std::span<const double> vz() const;
 
         /*
          * returns current position arrays in system
@@ -153,19 +134,10 @@ class System
         static System build_preset(const Preset preset);
 
     private:
-        std::size_t N_;
         Real G_; // gravity constant
         Real C_; // light speed constant
         Real t_; // system time
 
-        std::vector<Real> state_;
-        std::vector<Real> derivatives_;
-        std::vector<Real> mass_;
-        std::vector<Real> radius_;
-
-        /*
-         * particle storage unite for a system
-         */
         ParticleBatch particles;
 
         /*
@@ -177,33 +149,10 @@ class System
 
 };
 
-    template <class Real>
-inline System<Real>::System(std::size_t N, Real G, Real C)
-    : N_(N),
-    G_(G),
-    C_(C),
-    t_(static_cast<Real>(0)),
-    state_(6 * N),
-    derivatives_(6 * N),
-    mass_(N),
-    radius_(N),
-    particles("System")
+template <class Real>
+inline System<Real>::System(Real G, Real C)
+    : G_(G), C_(C), t_{}, particles("System")
 {}
-
-    template <class Real>
-inline void System<Real>::set_state(const std::vector<Real>& pos,
-        const std::vector<Real>& vel,
-        const std::vector<Real>& m,
-        const std::vector<Real>& r)
-{
-    if (pos.size() != 3 * N_ || vel.size() != 3 * N_ || m.size() != N_ || r.size() != N_)
-        throw std::invalid_argument("Invalid system state sizes.");
-
-    std::copy(pos.begin(), pos.end(), state_.begin());
-    std::copy(vel.begin(), vel.end(), state_.begin() + 3 * N_);
-    mass_ = m;
-    radius_ = r;
-}
 
     template <class Real>
 inline void System<Real>::step(Real dt, const math::Integrator& integrator)
@@ -229,19 +178,7 @@ inline Real System<Real>::time() const
 template <class Real>
 inline std::size_t System<Real>::size() const
 {
-    return N_;
-}
-
-template <class Real>
-inline std::span<const Real> System<Real>::positions() const
-{
-    return std::span<const Real>(state_).first(3 * N_);
-}
-
-template <class Real>
-inline std::span<const Real> System<Real>::velocities() const
-{
-    return std::span<const Real>(state_).subspan(3 * N_);
+    return particles.batchSize();
 }
 
     template <class Real>
@@ -266,6 +203,24 @@ template <class Real>
 inline std::span<const double> System<Real>::z() const
 {
     return particles.z();
+}
+
+template <class Real>
+inline std::span<const double> System<Real>::vx() const
+{
+    return particles.vx();
+}
+
+template <class Real>
+inline std::span<const double> System<Real>::vy() const
+{
+    return particles.vy();
+}
+
+template <class Real>
+inline std::span<const double> System<Real>::vz() const
+{
+    return particles.vz();
 }
 
 template <class Real>
@@ -316,7 +271,7 @@ orbit::OrbitalElements System<Real>::orbital_elements(orbit::OrbitPair pair) con
     template <class Real>
 inline System<Real> System<Real>::build(std::span<const ParticleInitialConditions> particles, Real G, Real C )
 {
-    System<Real> system(0, G, C);
+    System<Real> system(G, C);
 
     for (const auto& p : particles)
     {
@@ -369,7 +324,7 @@ inline System<Real> System<Real>::build_preset(const Preset preset)
 inline void System<Real>::step_batch(Real dt, const math::Integrator& integrator)
 {
     // vector to hold system state
-    const auto count = particles.batchSize();
+    const auto count = size();
     std::vector<double> state(6 * count);
 
     // set particles in each dim one at a time

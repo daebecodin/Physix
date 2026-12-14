@@ -148,4 +148,20 @@ namespace Physix::Plot
         period_axes->ylabel("Orbital period change (ppm)");
         detail::display_figure(figure, wait);
     }
+
+    void plot(std::span<const AngularMomentumRun> comparisons)
+    {
+        bool empty = comparisons.empty();
+        if (empty)
+        {
+            throw std::invalid_argument("Nothing to plot");
+        }
+
+        const auto& history = comparisons.front().history;
+
+        
+
+        
+
+    }
 }

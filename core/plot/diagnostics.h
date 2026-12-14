@@ -26,4 +26,7 @@ namespace Physix::Plot
 
     /** @brief Plots changes in eccentricity and period against elapsed orbital periods. */
     void eccentricity_evolution(const PositionHistory& history, bool wait = true);
+
+    /** @brief Plot overload */
+    void plot(std::span<const AngularMomentumRun> comparisons);
 }

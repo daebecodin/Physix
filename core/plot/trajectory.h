@@ -38,7 +38,7 @@ void trajectory(const std::string_view name,
  * @param path_sets Vector of individual path buffers
  * @param options Plotting options
  */
-void trajectories(std::span<const std::string_view> names,
+void plot(std::span<const std::string_view> names,
         std::span<const std::vector<Trajectory>> path_sets,
                   const Options &options = {});
 

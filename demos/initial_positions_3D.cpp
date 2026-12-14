@@ -83,7 +83,7 @@ int main()
     options.camera_offset  = std::array{2.0f, -3.0f, 7.0f};
 
     // Plot
-    Physix::Plot::trajectories(names, plots, options);
+    Physix::Plot::plot(names, plots, options);
 
 
     return 0;

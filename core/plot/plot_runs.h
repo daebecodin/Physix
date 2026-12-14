@@ -14,5 +14,5 @@ namespace Physix::Plot
      * @param runs One recorded history per integrator.
      * @param options Appearance of the trajectory plots.
      */
-    void plot_runs(std::span<const std::string_view> names, std::span<const PositionHistory> runs, const Options& options);
+    void plot(std::span<const std::string_view> names, std::span<const PositionHistory> runs, const Options& options);
 }

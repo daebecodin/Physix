@@ -55,7 +55,7 @@ int main()
     Physix::Plot::Options options;
     options.x_label = "x (AU)";
     options.y_label = "y (AU)";
-    Physix::Plot::plot_runs(names, runs, options);
+    Physix::Plot::plot(names, runs, options);
 
     return 0;
 

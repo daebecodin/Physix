@@ -3,31 +3,13 @@
  */
 
 #include "plot/energy.h"
+#include "math/energy.h"
 #include "plot/plot_figure.h"
-#include <cmath>
 #include <stdexcept>
 #include <matplot/matplot.h>
 
 namespace Physix::Plot
 {
-
-    /*
-     * @brief compute relative energy error
-     */
-    static double compute_relative_evergy_error(const double total_energy, const double initial_energy)
-    {
-        if (initial_energy == 0)
-        {
-            throw std::invalid_argument("initial energy cannot be 0");
-        }
-
-        double relative_energy 
-        {
-            std::abs((total_energy - initial_energy) / initial_energy)
-        };
-
-        return relative_energy;
-    }
 
     /*
      * 
@@ -48,7 +30,7 @@ namespace Physix::Plot
 
         for (std::size_t i = 0; i < energies.size(); ++i)
         {
-            errors.push_back(compute_relative_evergy_error(energies[i], initial_energy));
+            errors.push_back(math::compute_relative_evergy_error(energies[i], initial_energy));
         }
 
         const auto figure = detail::make_figure();

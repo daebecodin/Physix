@@ -3,16 +3,16 @@
  * @file
  * @brief Derivative function for a packed N-body state.
  */
+#include <cstddef>
 #include <span>
 
-namespace sim 
+namespace math
 {
-
     /**
      * @brief Evaluates the first-order N-body derivatives.
      * @tparam Real Scalar type used for the state and derivatives.
      * @param state All xyz position triples followed by all xyz velocity triples.
-     * @param N Number of bodies in the state.
+     * @param count Number of bodies in the state.
      * @param G Gravitational constant in the caller's unit system.
      * @param masses One mass per body. Zero-mass bodies exert no force.
      * @param[out] dxdt Buffer for the velocity triples followed by acceleration triples.
@@ -21,13 +21,7 @@ namespace sim
      *         or if an unsoftened nonzero-mass source overlaps another body.
      */
     template <class Real>
-        void ode_n_body_first_order(
-                std::span<const Real> state,
-                std::size_t N,
-                Real G,
-                std::span<const Real> masses,
-                std::span<Real> dxdt,
-                Real softening = Real{}
-                );
-
-};
+    void ode_n_body_first_order(std::span<const Real> state, std::size_t count, Real G,
+                               std::span<const Real> masses, std::span<Real> dxdt,
+                               Real softening = Real{});
+}

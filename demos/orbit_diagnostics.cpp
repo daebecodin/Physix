@@ -17,11 +17,11 @@
 int main()
 {
     const auto system = System<double>::build_preset(Preset::SunEarth);
-    const sim::OrbitPair sun_earth{0, 1};
+    const orbit::OrbitPair sun_earth{0, 1};
 
-    const EulerIntegrator euler;
-    const LeapfrogIntegrator leapfrog;
-    const RK4Integrator rk4;
+    const math::EulerIntegrator euler;
+    const math::LeapfrogIntegrator leapfrog;
+    const math::RK4Integrator rk4;
 
     const std::array schemes
     {

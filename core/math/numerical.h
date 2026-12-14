@@ -1,0 +1,35 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <numeric>
+#include <span>
+
+namespace math
+{
+    template <class Real>
+    Real squaredMagnitude(Real x, Real y, Real z = Real{})
+    {
+        return x * x + y * y + z * z;
+    }
+
+    inline std::array<double, 3> cross_product(const std::array<double, 3>& a,
+                                               const std::array<double, 3>& b)
+    {
+        return {a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0]};
+    }
+
+    inline void sort_samples(std::span<double> samples)
+    {
+        std::sort(samples.begin(), samples.end());
+    }
+
+    /** @pre Samples must be sorted and nonempty. */
+    inline double median_of_sorted_samples(std::span<double> samples)
+    {
+        const auto count = samples.size();
+        return std::midpoint(samples[(count - 1) / 2], samples[count / 2]);
+    }
+}

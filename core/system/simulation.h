@@ -5,6 +5,7 @@
 #pragma once
 
 #include "system.h"
+#include "orbit/types.h"
 
 #include <array>
 #include <cstddef>
@@ -19,7 +20,7 @@ struct PositionHistory
     std::vector<Physix::Plot::PositionSnapshot> snapshots; ///< Positions at the matching index in times.
     std::vector<double> energies;
     std::vector<std::array<double, 3>> angular_momenta;
-    std::vector<sim::OrbitalElements> orbits; ///< Empty when no orbit is selected.
+    std::vector<orbit::OrbitalElements> orbits; ///< Empty when no orbit is selected.
 };
 
 /**
@@ -33,9 +34,9 @@ struct PositionHistory
  * @return The starting sample and the samples saved at the requested interval.
  * @throws std::invalid_argument If save_every is zero.
  */
-inline PositionHistory record_position(System<double> system, const Integrator& integrator,
+inline PositionHistory record_position(System<double> system, const math::Integrator& integrator,
         double dt, std::size_t steps, std::size_t save_every,
-        std::optional<sim::OrbitPair> orbit = std::nullopt)
+        std::optional<orbit::OrbitPair> orbit = std::nullopt)
 {
     if (save_every == 0)
     {

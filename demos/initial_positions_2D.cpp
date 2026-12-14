@@ -17,8 +17,8 @@ int main()
     const Preset preset = Preset::SolarSystem;
     auto system = System<double>::build_preset(preset);
 
-    const EulerIntegrator euler;
-    const LeapfrogIntegrator leapfrog;
+    const math::EulerIntegrator euler;
+    const math::LeapfrogIntegrator leapfrog;
 
     int y1 {3650};
     int y200 {730'500};

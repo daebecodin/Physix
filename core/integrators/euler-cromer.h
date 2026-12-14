@@ -7,15 +7,22 @@
 #include <span>
 #include <vector>
 
-class EulerCromerIntegrator : public EulerIntegrator
+namespace math
 {
-    /*
-     * 
-     */
-    inline void step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const override;
-};
+    class EulerCromerIntegrator : public EulerIntegrator
+    {
+    public:
+        std::string_view name() const override { return "Euler-Cromer"; }
 
-inline void EulerCromerIntegrator::step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const
-{
+    private:
+        /*
+         *
+         */
+        inline void step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const override;
+    };
 
+    inline void EulerCromerIntegrator::step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const
+    {
+
+    }
 }

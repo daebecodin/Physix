@@ -15,7 +15,7 @@
 struct NamedIntegrator
 {
     std::string_view name;
-    const Integrator& integrator;
+    const math::Integrator& integrator;
 };
 
 struct IntegratorTiming

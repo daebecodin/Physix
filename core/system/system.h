@@ -12,10 +12,13 @@
 #include <vector>
 #include "plot/position_plot.h"
 #include "solar_system_bodies.h"
-#include "physics/physix_math.h"
+#include "math/energy.h"
+#include "math/mechanics.h"
+#include "math/orbital.h"
+#include "orbit/types.h"
 #include <particle.h>
 #include "integrators/integrator.h"
-#include "physics/nbody.h"
+#include "math/ode.h"
 
 
 
@@ -59,10 +62,10 @@ class System
         /**
          * @brief Advances the packed state and clock by one forward Euler step.
          * @param dt Duration of the step.
-         * @param Integrator& chosen itegration algorithm
+         * @param integrator Chosen integration algorithm.
          * @throws std::invalid_argument If a nonzero-mass source overlaps another body.
          */
-        void step(Real dt, const Integrator&);
+        void step(Real dt, const math::Integrator&);
 
         /**
          * @brief Sets the gravitational constant used by later steps.
@@ -130,7 +133,7 @@ class System
         std::array<double, 3> angular_momentum() const;
 
         /** @brief Estimates the selected pair's eccentricity and orbital period. */
-        sim::OrbitalElements orbital_elements(sim::OrbitPair pair) const;
+        orbit::OrbitalElements orbital_elements(orbit::OrbitPair pair) const;
 
         /**
          * @brief Builds a system with a batch of the supplied particles.
@@ -168,7 +171,7 @@ class System
         /*
          * 
          */
-        void step_batch(Real dt, const Integrator&);
+        void step_batch(Real dt, const math::Integrator&);
 
 
 
@@ -203,7 +206,7 @@ inline void System<Real>::set_state(const std::vector<Real>& pos,
 }
 
     template <class Real>
-inline void System<Real>::step(Real dt, const Integrator& integrator)
+inline void System<Real>::step(Real dt, const math::Integrator& integrator)
 {
     step_batch(dt, integrator);
     t_ += dt;
@@ -294,19 +297,19 @@ inline void System<Real>::plot(const Physix::Plot::Options& options) const
 template <class Real>
 double System<Real>::total_energy() const
 {
-    return sim::compute_total_energy(particles, G_);
+    return math::compute_total_energy(particles, G_);
 }
 
 template <class Real>
 std::array<double, 3> System<Real>::angular_momentum() const
 {
-    return sim::compute_angular_momentum(particles);
+    return math::compute_angular_momentum(particles);
 }
 
 template <class Real>
-sim::OrbitalElements System<Real>::orbital_elements(sim::OrbitPair pair) const
+orbit::OrbitalElements System<Real>::orbital_elements(orbit::OrbitPair pair) const
 {
-    return sim::compute_orbital_elements(particles, G_, pair);
+    return math::compute_orbital_elements(particles, G_, pair);
 }
 
 
@@ -363,7 +366,7 @@ inline System<Real> System<Real>::build_preset(const Preset preset)
  * 
  */
     template <class Real>
-inline void System<Real>::step_batch(Real dt, const Integrator& integrator)
+inline void System<Real>::step_batch(Real dt, const math::Integrator& integrator)
 {
     // vector to hold system state
     const auto count = particles.batchSize();
@@ -397,7 +400,7 @@ inline void System<Real>::step_batch(Real dt, const Integrator& integrator)
         /*
          * The ODE solver find the mutual gravitational acceleration 
          */
-        sim::ode_n_body_first_order<double>(current_state, count, G_, particles.masses(), derivatives);
+        math::ode_n_body_first_order<double>(current_state, count, G_, particles.masses(), derivatives);
     };
 
     // integrate each particle

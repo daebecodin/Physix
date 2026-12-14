@@ -22,9 +22,9 @@ int main()
     auto system = System<double>::build_preset(preset);
 
     // chosen integrator
-    const EulerIntegrator euler;
-    const LeapfrogIntegrator leap_frog;
-    const RK4Integrator rk4;
+    const math::EulerIntegrator euler;
+    const math::LeapfrogIntegrator leap_frog;
+    const math::RK4Integrator rk4;
 
     //steps
     const double y200 = 730'500;

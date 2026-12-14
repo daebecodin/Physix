@@ -1,0 +1,83 @@
+#pragma once
+
+#include "numerical.h"
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <stdexcept>
+
+namespace math
+{
+    /**
+     * @brief Controls how the gravity loop handles zero-mass sources.
+     * @details A zero-mass body can receive acceleration in either mode.
+     */
+    enum class MasslessSources
+    {
+        Include, ///< Evaluate the pair and check its separation even if the source has zero mass.
+        Skip     ///< Skip the pair before checking its separation if the source has zero mass.
+    };
+
+    template <class Real>
+    Real inverseSquareAcceleration(Real strength, Real distanceSquared)
+    {
+        return strength / distanceSquared;
+    }
+
+    template <class Real>
+    Real checkedSofteningSquared(Real softening)
+    {
+        if (!std::isfinite(softening) || softening < Real{})
+            throw std::invalid_argument("Invalid gravity softening.");
+        return softening * softening;
+    }
+
+    template <class Real>
+    std::array<Real, 3> scaledDirection(Real magnitude, Real x, Real y, Real z, Real distance)
+    {
+        return {magnitude * x / distance, magnitude * y / distance, magnitude * z / distance};
+    }
+
+    template <class Real>
+    std::array<Real, 3> pointMassAcceleration(const std::array<Real, 3>& target,
+                                              const std::array<Real, 3>& source,
+                                              Real strength, Real softeningSquared)
+    {
+        const Real dx = source[0] - target[0];
+        const Real dy = source[1] - target[1];
+        const Real dz = source[2] - target[2];
+        const Real distanceSquared = squaredMagnitude(dx, dy, dz) + softeningSquared;
+        if (distanceSquared == Real{})
+            throw std::invalid_argument("Bodies must have non-zero separations");
+
+        const Real magnitude = inverseSquareAcceleration(strength, distanceSquared);
+        return scaledDirection(magnitude, dx, dy, dz, std::sqrt(distanceSquared));
+    }
+
+    template <class Real, class PositionAt, class MassAt, class Store>
+    void computeAccelerations(std::size_t count, Real G, Real softeningSquared,
+                              MasslessSources masslessSources,
+                              PositionAt positionAt, MassAt massAt, Store store)
+    {
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const auto target = positionAt(i);
+            std::array<Real, 3> acceleration{};
+            for (std::size_t j = 0; j < count; ++j)
+            {
+                if (i == j)
+                    continue;
+
+                const Real sourceMass = massAt(j);
+                if (masslessSources == MasslessSources::Skip && sourceMass == Real{})
+                    continue;
+
+                const auto contribution =
+                    pointMassAcceleration(target, positionAt(j), G * sourceMass, softeningSquared);
+                for (std::size_t axis = 0; axis < acceleration.size(); ++axis)
+                    acceleration[axis] += contribution[axis];
+            }
+            store(i, acceleration);
+        }
+    }
+}

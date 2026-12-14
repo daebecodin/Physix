@@ -20,7 +20,7 @@
 - [x] Keep `ParticleBatch::add(const ParticleInitialConditions&)` returning `ParticleId`. Have it register the new ID and slot.
 - [x] Resolve the ID to a slot in `mass()`, `position()`, `velocity()`, and `setState()`.
 - [x] Add read-only `x()`, `y()`, `z()`, and `masses()` accessors to `ParticleBatch`, each with the signature `std::span<const double> name() const`.
-- [x] Update `sim::computeAccel()` to read positions and masses by slot from those views.
+- [x] Update `math::computeAccel()` to read positions and masses by slot from those views.
 
 **Done when**
 

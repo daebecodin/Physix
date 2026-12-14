@@ -12,6 +12,7 @@
 #include <optional>
 #include <stdexcept>
 #include <vector>
+#include <string_view>
 
 /** @brief Stores positions and diagnostics indexed by saved sample. */
 struct PositionHistory
@@ -24,20 +25,40 @@ struct PositionHistory
 };
 
 /**
- * @brief Advances a copy of the system and records its positions at regular step intervals.
+ * @brief Parameter container for `record_position`
  * @param system Initial system state to copy and advance.
  * @param integrator Algorithm used to advance each step.
  * @param dt Duration of one simulation step.
  * @param steps Total number of integration steps to take.
  * @param save_every Number of completed steps between saved samples.
- * @param orbit Body slots to sample for eccentricity and period, if selected.
+ * @param orbit Body slots to sample for eccentricity and period, if selected. 
+ **/
+struct RecordParams
+{
+    const std::string_view name;
+    const System<double>& system;
+    const math::Integrator& integrator;
+    double dt;
+    std::size_t steps;
+    std::size_t save_every;
+    std::optional<orbit::OrbitPair> orbit = std::nullopt;
+
+};
+
+/**
+ * @brief Advances a copy of the system and records its positions at regular step intervals.
  * @return The starting sample and the samples saved at the requested interval.
  * @throws std::invalid_argument If save_every is zero.
  */
-inline PositionHistory record_position(System<double> system, const math::Integrator& integrator,
-        double dt, std::size_t steps, std::size_t save_every,
-        std::optional<orbit::OrbitPair> orbit = std::nullopt)
+inline PositionHistory record_position(const RecordParams& params)
 {
+    auto system = params.system;
+    const auto& integrator = params.integrator;
+    double dt = params.dt;
+    std::size_t steps = params.steps;
+    std::size_t save_every = params.save_every;
+    auto orbit = params.orbit;
+
     if (save_every == 0)
     {
         // A zero interval would make the remainder check invalid.

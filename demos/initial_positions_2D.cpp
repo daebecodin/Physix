@@ -20,21 +20,43 @@ int main()
     const math::EulerIntegrator euler;
     const math::LeapfrogIntegrator leapfrog;
 
-    int y1 {3650};
-    int y200 {730'500};
+    std::size_t y200 {730'500};
+    const size_t save_every = 5;
+
+    const RecordParams sys_euler
+    {
+        .name = euler.name(),
+            .system = system,
+            .integrator = euler,
+            .dt = 0.1,
+            .steps = y200,
+            .save_every = save_every
+
+    };
+
+    const RecordParams sys_leapfrog
+    {
+        .name = leapfrog.name(),
+            .system = system,
+            .integrator = leapfrog,
+            .dt = 0.1,
+            .steps = y200,
+            .save_every = save_every
+
+    };
 
     const std::array runs
     {
-        record_position(system, euler, 0.1, y200, 5),
-        record_position(system, leapfrog, 0.1, y200, 5)
+        record_position(sys_euler),
+            record_position(sys_leapfrog)
     };
-    const std::vector<std::string_view> names {"Forward Euler", "Leapfrog"};
+    const std::vector<std::string_view> names {sys_euler.name, sys_leapfrog.name};
 
     Physix::Plot::Options options;
     options.x_label = "x (AU)";
     options.y_label = "y (AU)";
-
     Physix::Plot::plot_runs(names, runs, options);
+
     return 0;
 
 }

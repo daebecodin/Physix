@@ -47,7 +47,17 @@ int main()
             // Each run covers the same duration and saves once per simulated day.
             const auto steps = static_cast<std::size_t>(std::lround(duration_days / dt));
             const auto save_every = static_cast<std::size_t>(std::lround(sample_days / dt));
-            histories.push_back(record_position(system, scheme.integrator, dt, steps, save_every, sun_earth));
+            const RecordParams params
+            {
+                .name = scheme.name,
+                .system = system,
+                .integrator = scheme.integrator,
+                .dt = dt,
+                .steps = steps,
+                .save_every = save_every,
+                .orbit = sun_earth
+            };
+            histories.push_back(record_position(params));
             comparisons.push_back({histories.back(), scheme.name, dt});
         }
     }

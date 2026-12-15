@@ -39,6 +39,47 @@ count through `size()` and live coordinate and velocity views through `x()`,
 `y()`, `z()` and `vx()`, `vy()`, `vz()`. Use `snapshotPositions()` to keep a copy
 of the current positions.
 
+### 3D Solar System example
+
+This example uses the [3D demo's preset](demos/initial_positions_3D.cpp) to
+run Leapfrog for one year with a 0.25-day timestep. It records a sample each
+day and at the endpoint. The same history supplies the 3D trajectories and
+the energy conservation plot, which shows the relative energy error
+`abs((E(t) - E(0)) / E(0))` over time.
+
+```cpp
+#include "integrators/leapfrog.h"
+#include "plot/plot_runs.h"
+#include "system/simulation.h"
+#include "system/system.h"
+#include <array>
+
+int main()
+{
+    const auto system = System<double>::build_preset(Preset::SolarSystem);
+    const math::LeapfrogIntegrator leapfrog;
+
+    const RecordParams run{
+        .name = leapfrog.name(),
+        .system = system,
+        .integrator = leapfrog,
+        .dt = 0.25,
+        .save_every = 4,
+        .end_time = system.time() + 365.25,
+    };
+
+    const std::array names{run.name};
+    const std::array histories{record_position(run)};
+    const Physix::Plot::Options options{
+        .dimension = Physix::Plot::Dimension::ThreeD,
+        .x_label = "x (AU)",
+        .y_label = "y (AU)",
+        .z_label = "z (AU)",
+    };
+    Physix::Plot::plot(names, histories, options);
+}
+```
+
 ## Build and run
 
 - CMake 3.27 or newer and a C++20 compiler.

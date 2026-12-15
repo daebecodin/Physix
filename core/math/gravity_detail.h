@@ -1,9 +1,11 @@
 #pragma once
 
 #include "numerical.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <span>
 #include <stdexcept>
 
 namespace math
@@ -17,6 +19,24 @@ namespace math
         Include, ///< Evaluate the pair and check its separation even if the source has zero mass.
         Skip     ///< Skip the pair before checking its separation if the source has zero mass.
     };
+
+    /**
+     * @brief Copies velocities into the position derivatives of a packed N-body state.
+     * @return The remaining derivative span for the acceleration triples.
+     * @throws std::invalid_argument If the packed buffers do not match the body count.
+     */
+    template <class Real>
+    std::span<Real> prepareNBodyDerivatives(std::span<const Real> state, std::size_t count,
+                                          std::span<const Real> masses, std::span<Real> derivatives)
+    {
+        if (masses.size() != count || state.size() / 6 != count || state.size() % 6 != 0 ||
+            derivatives.size() != state.size())
+            throw std::invalid_argument("Invalid N-body buffer sizes.");
+
+        const auto velocity = state.subspan(3 * count);
+        std::copy(velocity.begin(), velocity.end(), derivatives.begin());
+        return derivatives.subspan(3 * count);
+    }
 
     template <class Real>
     Real inverseSquareAcceleration(Real strength, Real distanceSquared)

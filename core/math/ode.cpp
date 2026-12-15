@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <array>
-#include <stdexcept>
 
 namespace math
 {
@@ -11,14 +10,8 @@ namespace math
     void ode_n_body_first_order(std::span<const Real> state, std::size_t count, Real G,
                                std::span<const Real> masses, std::span<Real> dxdt, Real softening)
     {
-        if (masses.size() != count || state.size() / 6 != count || state.size() % 6 != 0 ||
-            dxdt.size() != state.size())
-            throw std::invalid_argument("Invalid N-body buffer sizes.");
-
         const Real softeningSquared = checkedSofteningSquared(softening);
-        const auto velocity = state.subspan(3 * count);
-        auto acceleration = dxdt.subspan(3 * count);
-        std::copy(velocity.begin(), velocity.end(), dxdt.begin());
+        const auto acceleration = prepareNBodyDerivatives(state, count, masses, dxdt);
 
         computeAccelerations(count, G, softeningSquared,
             MasslessSources::Skip,

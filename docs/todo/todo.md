@@ -1,43 +1,48 @@
-#### simulation out put
-```
-----------------------------------------------------------
-Simulation Info:
-num_particles: 9
-G: 0.00029591220828411956
-tf: 73048.0 days (Actual tf = dt * num_steps = 73048.0 days)
-dt: 1.0 days
-Num_steps: 73048
+# Physix TODO
 
-Output interval: 36.524 days
-Estimated solution size: 2001
-----------------------------------------------------------
-Current time: 73012.00 days
-Done! Runtime: 1.1 seconds, Solution size: 2000
-```
+## Gravity and integration
 
-
-#### Plot labels
-
-- [ ] - plots have axis labels enabled by default, input bool value to apply the to the plot.
-
-#### Custom system setup
-
-- [ ] Implement a `SystemBuilder` that collects user-supplied particle masses,
-  positions, velocities, and unit-dependent constants for custom systems.
-- [ ] Add `SystemBuilder::build()` to validate the inputs and construct the system
-  through `System::build()`. Verify the workflow by building and running a
-  system from custom initial conditions.
-
-#### Gravity
-
-- [ ] Expose gravitational softening as a length in the system's distance
-  units. Default to zero and use the chosen value in both the force calculation
-  and the matching potential energy used by conservation diagnostics.
+- [x] Add `System::Builder` for custom bodies, gas, and solver settings. The
+  system tests exercise custom setup and stepping.
+- [x] Expose gravitational softening as a length in the system's distance
+  units. Use the same value in the force and potential energy calculations.
 - [ ] Benchmark 3D Barnes–Hut against direct pairwise gravity using identical
-  initial conditions. Measure acceleration error and runtime across opening
-  angles.
+  initial conditions. Measure acceleration error and force-evaluation time
+  across opening angles. Time recording and energy diagnostics separately.
+- [ ] Add Gauss–Radau integration and compare its accuracy and runtime with
+  the existing integrators.
+- [ ] Profile the force loops before choosing where to add SIMD.
 
-#### WebAssembly
+## SPH validation
+
+- [x] Add fixed and adaptive smoothing-length SPH solvers, coupled gas
+  stepping, and accepted-state gas sampling.
+- [ ] Validate shock capture against a reference shock-tube solution. Compare
+  density, pressure, and velocity profiles at the same simulated time.
+- [ ] Set up an off-center gas-cloud collision to examine compression and
+  heating. Start with gravity disabled and compare density and specific
+  internal energy from the same accepted state.
+
+## Recording and output
+
+- [x] Record by accepted-step cadence and support a final sample at a
+  specified end time.
+- [ ] Add sampling at requested simulation times for comparisons across
+  adaptive integrators.
+- [ ] Let experiments choose which measurements to record and at what cadence.
+- [ ] Add a run summary with initial conditions, solver and integrator settings,
+  simulated duration, runtime, and sample count.
+- [ ] Add HDF5 output for timestamped simulation snapshots and selected
+  measurements.
+
+## Visualization
+
+- [x] Add Matplot++ playback for saved positions and a top-down SDL workspace
+  with Empty workspace, Binary orbit, and Moon-forming disk presets.
+- [ ] Add an option to hide plot axis labels while keeping the default visible.
+- [ ] Add a live 3D SDL view for experiments where vertical structure matters.
+
+## WebAssembly
 
 - [ ] Add an Emscripten build target for the simulation core and a JavaScript
   interface for constructing custom systems, stepping them, and reading

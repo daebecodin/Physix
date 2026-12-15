@@ -2,23 +2,27 @@
 
 ## Overview
 
-Physix is a C++20 project for computational astrophysics. Its current core
-simulates particle systems under mutual Newtonian gravity. The goal is a
+Physix is a C++20 project for computational astrophysics. Its core simulates
+particle systems under mutual Newtonian gravity, with optional
+smoothed-particle hydrodynamics (SPH) for ideal gas. The goal is a
 reusable workflow for setting up simulations, choosing integrators, measuring
-quantities relevant to an experiment, and plotting the results.
+quantities relevant to an experiment, and viewing the results in interactive
+plots or the standalone SDL3 workspace.
 
 ## Current workflow
 
-1. **Set up** a system with [`System::build()`](core/system/system.h) and your
-   own particle masses, positions, and velocities, or use `System::build_preset()`
-   for Sun–Earth, Earth–Moon, or the Sun and eight planets. The
+1. **Set up** a system with [`System<double>::Builder`](core/system/system.h)
+   or `System::build()` and your own particle masses, positions, and velocities.
+   Use `System::build_preset()` for Sun–Earth, Earth–Moon, or the Sun and eight
+   planets. The
    [presets](core/constants/solar_system_constants.h) use JPL Horizons state
    vectors for January 1, 2026 at 00:00 TDB, in AU, days, and solar masses.
    Custom systems supply a gravitational constant that matches their units.
 2. **Run** with Forward Euler, kick–drift–kick Leapfrog, fourth-order
    Runge–Kutta (RK4), or an [adaptive embedded Runge–Kutta pair](core/integrators/rk4-embedded.h).
-   Each method uses direct pairwise gravity. Adaptive methods take an initial
-   timestep and error tolerances.
+   Choose direct pairwise gravity or the 3D Barnes–Hut octree. Both support a
+   configurable gravitational softening length that defaults to zero.
+   Adaptive methods take an initial timestep and error tolerances.
 3. **Measure** with [`record_position()`](core/system/simulation.h), which
    advances a copy of the starting system. It stores time, XYZ positions,
    total energy, and angular momentum about the center of mass in memory.
@@ -27,14 +31,23 @@ quantities relevant to an experiment, and plotting the results.
    accepted steps. Set `end_time` to finish at an absolute simulation time and
    record a final sample there.
 4. **Plot** static 2D or 3D positions and trajectories, relative energy error,
-   angular momentum and its drift, or changes in the selected pair's
-   eccentricity and orbital period. Matplot++ renders the figures through Gnuplot.
+   and integrator performance in ImPlot3D. Matplot++ also offers angular
+   momentum and orbital evolution diagnostics through Gnuplot.
+   Use [`Physix::Plot::animate()`](core/plot/animation.h) to play back recorded
+   positions in a 2D or 3D plot.
 
-The current solver uses unsoftened point-mass gravity. The cost of each force
-evaluation grows quadratically with particle count, and the recorder provides
-a fixed set of measurements in memory.
+### Gas simulations
 
-For custom measurements, [`System`](core/system/system.h) exposes the particle
+The core can evolve ordinary bodies and SPH gas in one system. Add gas with
+`add_gas()` and configure a [fixed smoothing length](core/sph/sph.h) or
+[adaptive smoothing length](core/sph/adaptive_sph.h) solver. Gas steps use SPH
+Leapfrog, RK4, or an adaptive embedded Runge–Kutta integrator.
+[`System::sample_gas()`](core/system/system.h) returns accepted particle states
+and reconstructed density, pressure, and smoothing length.
+
+### Custom measurements
+
+[`System`](core/system/system.h) exposes the particle
 count through `size()` and live coordinate and velocity views through `x()`,
 `y()`, `z()` and `vx()`, `vy()`, `vz()`. Use `snapshotPositions()` to keep a copy
 of the current positions.
@@ -83,37 +96,71 @@ int main()
 ## Build and run
 
 - CMake 3.27 or newer and a C++20 compiler.
-- Matplot++ installed where CMake can find its package configuration.
-- Gnuplot on `PATH` to render the plots.
 
-Run the build commands from the repository root.
+Choose a configuration in [COMMANDS.md](COMMANDS.md#build-configurations).
+The guide includes regular and [Release builds](COMMANDS.md#release-builds).
 
-### Regular build
+| Build | `PHYSIX_ENABLE_IMPLOT3D` | `PHYSIX_ENABLE_SDL_GPU` | Additional dependencies |
+| --- | --- | --- | --- |
+| Headless | `OFF` | `OFF` | None |
+| Plots | `ON` | `OFF` | SDL3, Dear ImGui sources, ImPlot3D sources |
+| SDL | `OFF` | `ON` | SDL3, SDL_shadercross, Dear ImGui sources |
+| Plots and SDL | `ON` | `ON` | Dependencies for both |
 
-```sh
-cmake -S . -B build
-cmake --build build --parallel 4
-ctest --test-dir build --output-on-failure
-```
-
-### Release build
-
-Use this build for integrator timing comparisons.
+### Headless quick start
 
 ```sh
-cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release
-cmake --build build/release --parallel 4
+cmake -S . -B build/headless -DBUILD_TESTING=ON \
+  -DPHYSIX_ENABLE_IMPLOT3D=OFF -DPHYSIX_ENABLE_MATPLOT=OFF -DPHYSIX_ENABLE_SDL_GPU=OFF
+cmake --build build/headless --parallel 4
+ctest --test-dir build/headless --output-on-failure
 ```
 
-### Run a demo
+### Standalone SDL app
+
+Build and run [`physix_sdl`](COMMANDS.md#sdl-only) for an interactive, top-down
+workspace. The **Presets** menu offers **Empty workspace**, **Binary orbit**,
+and **Moon-forming disk**. You can place and launch bodies, inspect or delete
+them, switch integrators, and view predicted paths and recorded trails. Press
+`H` for keymaps.
+
+[`renderer_demo`](demos/renderer.cpp) is a separate moon-accretion demo. The
+moon scenes use softened gravity and inelastic mergers. For a custom view of
+your own `System`, use [`RenderApp`](render/render_app.h) and
+[`SystemRenderer`](render/system_renderer.h). These views can also display SPH
+samples as colored particles or a smooth surface.
+
+### Select a plot backend
+
+The [ImPlot3D build](COMMANDS.md#implot3d) adds an interactive backend to the
+same plotting API. Choose the dimension and backend independently.
+
+```cpp
+const auto snapshot = system.snapshotPositions();
+Physix::Plot::plot(snapshot, {
+    .dimension = Physix::Plot::Dimension::ThreeD,
+    .backend = Physix::Plot::Backend::ImPlot3D,
+});
+```
+
+The picker also works with the trajectory, recorded-run, and playback
+overloads. `Backend::Default` selects ImPlot3D when enabled and Matplot++
+in a Matplot++-only build. With ImPlot3D, `Dimension::TwoD` displays a
+top-down XY projection, and grouped plots appear in tabs. Call the plotting
+functions on the main thread and close the window to return.
+
+### Plot demos
+
+Use a [plots build](COMMANDS.md#plots-only) to run these demos with ImPlot3D.
 
 | Demo | Regular build | Release build |
 | --- | --- | --- |
-| [2D Solar System](demos/initial_positions_2D.cpp) | `./build/initial_positions_2D` | `./build/release/initial_positions_2D` |
-| [3D Solar System](demos/initial_positions_3D.cpp) | `./build/initial_positions_3D` | `./build/release/initial_positions_3D` |
-| [Fixed-step integrator comparison](demos/fixed_step_comparison.cpp) | `./build/fixed_step_comparison` | `./build/release/fixed_step_comparison` |
-| [Fixed-step and adaptive integrator comparison](demos/integrator_comparison.cpp) | `./build/integrator_comparison` | `./build/release/integrator_comparison` |
-| [Adaptive integrator comparison](demos/adaptive_integrator_comparison.cpp) | `./build/adaptive_integrator_comparison` | `./build/release/adaptive_integrator_comparison` |
+| [2D Solar System](demos/initial_positions_2D.cpp) | `./build/plots/initial_positions_2D` | `./build/plots-release/initial_positions_2D` |
+| [3D Solar System](demos/initial_positions_3D.cpp) | `./build/plots/initial_positions_3D` | `./build/plots-release/initial_positions_3D` |
+| [Fixed-step integrator comparison](demos/fixed_step_comparison.cpp) | `./build/plots/fixed_step_comparison` | `./build/plots-release/fixed_step_comparison` |
+| [Fixed-step and adaptive integrator comparison](demos/integrator_comparison.cpp) | `./build/plots/integrator_comparison` | `./build/plots-release/integrator_comparison` |
+| [Adaptive integrator comparison](demos/adaptive_integrator_comparison.cpp) | `./build/plots/adaptive_integrator_comparison` | `./build/plots-release/adaptive_integrator_comparison` |
+| [Asteroid belt playback](demos/asteroid_belt.cpp) | `./build/plots/asteroid_belt` | `./build/plots-release/asteroid_belt` |
 
 Both Solar System demos simulate 200 years at a timestep of 0.1 days and mark
 each body's last saved position. The 2D demo compares Forward Euler and
@@ -134,16 +181,11 @@ integration loop, with the initial state copied before each trial.
 After configuring Release, this command rebuilds and runs just the adaptive comparison.
 
 ```sh
-cmake --build build/release --target adaptive_integrator_comparison --parallel 4 && ./build/release/adaptive_integrator_comparison
+cmake --build build/plots-release --target adaptive_integrator_comparison --parallel 4 && \
+  ./build/plots-release/adaptive_integrator_comparison
 ```
-
-See [COMMANDS.md](COMMANDS.md) for the full command list and multi-config builds.
 
 ## Future improvements
 
-- Support experiment-defined measurements and HDF5 output for simulation snapshots.
-- Add [run summaries](docs/todo/simulation-summary.md) and improve
-  [duration and sampling controls](docs/todo/todo.md).
-- Add Gauss–Radau integration.
-- Add SIMD vectorization and smoothed-particle hydrodynamics (SPH).
-- Animate saved samples and add real-time 3D visualization with SDL3.
+See the [project TODO](docs/todo/todo.md) for planned work on gravity benchmarks,
+SPH validation, experiment-defined measurements, and visualization.

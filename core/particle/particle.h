@@ -14,6 +14,7 @@
 #include <string>
 #include <span>
 #include <map>
+#include <optional>
 
 /** @brief Initial properties used to create a particle. */
 struct ParticleInitialConditions
@@ -54,6 +55,9 @@ class ParticleBatch
          * @return The ID assigned to the particle within this batch.
          */
         ParticleId add(const ParticleInitialConditions& p);
+
+        /** @brief Removes a particle and returns its former storage slot, if found. */
+        std::optional<std::size_t> erase(ParticleId id);
 
         /**
          * @brief Reads a particle's mass.
@@ -102,6 +106,9 @@ class ParticleBatch
          * @return A read-only view of the masses in storage-slot order.
          */
         std::span<const double> masses() const;
+
+        /** @brief Borrows the stored radii in storage-slot order. */
+        std::span<const double> radii() const;
 
         /**
          * @brief Borrows the x coordinates of all particles.

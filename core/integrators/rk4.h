@@ -13,6 +13,9 @@ namespace math
         public:
             std::string_view name() const override { return "RK4"; }
 
+            /** @brief RK4 advances every component using the derivatives supplied by the callback. */
+            bool supports_general_state() const override { return true; }
+
             /*
              *
              */

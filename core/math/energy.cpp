@@ -1,4 +1,5 @@
 #include "energy.h"
+#include "gravity_detail.h"
 #include "numerical.h"
 #include "particle.h"
 
@@ -13,9 +14,11 @@ namespace math
      *
      * @param batch System particles
      * @param G Gravitational constant
+     * @param softening Plummer softening length
      */
-    double compute_total_energy(const ParticleBatch& batch, double G)
+    double compute_total_energy(const ParticleBatch& batch, double G, double softening)
     {
+        const double softening_squared = checkedSofteningSquared(softening);
         double kinetic_energy {};
         double potential_energy {};
         const auto masses = batch.masses();
@@ -38,7 +41,7 @@ namespace math
                 auto y_diff = y[j] - y[i];
                 auto z_diff = z[j] - z[i];
 
-                auto r = std::sqrt(squaredMagnitude(x_diff, y_diff, z_diff));
+                auto r = std::sqrt(squaredMagnitude(x_diff, y_diff, z_diff) + softening_squared);
                 potential_energy -= G * masses[i] * masses[j] / r;
             }
         }

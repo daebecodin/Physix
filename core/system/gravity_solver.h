@@ -25,9 +25,10 @@ namespace math
      * @param[out] derivatives Velocity triples followed by acceleration triples.
      * @param opening_angle Barnes–Hut acceptance threshold for cell width divided by
      * distance to its center of mass. Zero evaluates individual sources.
+     * @param softening Plummer softening length. Zero recovers Newtonian point gravity.
      * @throws std::invalid_argument If the solver or its inputs are invalid.
      */
     void evaluate_gravity_derivatives(GravitySolver solver, std::span<const double> state,
                                       std::span<const double> masses, double G,
-                                      std::span<double> derivatives, double opening_angle);
+                                      std::span<double> derivatives, double opening_angle, double softening = 0.0);
 }

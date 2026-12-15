@@ -175,6 +175,9 @@ namespace math
             return tableau_.name;
         }
 
+        /** @brief Embedded RK computes both estimates over all state components. */
+        bool supports_general_state() const override { return true; }
+
         /**
          * @brief Advances the state by one accepted forward step.
          * @details Rejected trials leave the input state intact. The accepted
@@ -189,8 +192,42 @@ namespace math
          */
         StepResult step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const override
         {
+            return advance(state, evaluate, dt, {});
+        }
+
+        /**
+         * @brief Adapts the timestep using both the embedded error and optional physics limits.
+         * @param state Starting state, overwritten only after a successful trial.
+         * @param evaluate Split derivatives and optional state and timestep constraints.
+         * @param dt Initial timestep proposal.
+         * @return Accepted timestep and capped next proposal.
+         */
+        StepResult step_split(std::span<double> state, const SplitDerivatives& evaluate, double dt) const override
+        {
+            return advance(state, combine_split_derivatives(evaluate, state.size()), dt, evaluate);
+        }
+
+    private:
+        using Slopes = std::array<std::vector<double>, Stages>;
+
+        Tableau<Stages> tableau_;
+        EmbeddedRKTolerances tolerances_;
+
+        /**
+         * @brief Retries the embedded pair from the original state until one trial passes.
+         * @param state State updated only when a trial is accepted.
+         * @param evaluate Derivative callback for each trial stage.
+         * @param dt Initial timestep proposal.
+         * @param constraints Optional physical-state and stability checks for a split step.
+         * @return Accepted timestep and next timestep proposal.
+         */
+        StepResult advance(std::span<double> state, const ComputeDerivative& evaluate,
+                           double dt, const SplitDerivatives& constraints) const
+        {
             if (!std::isfinite(dt) || dt <= 0.0)
                 throw std::invalid_argument("Embedded RK needs a finite positive timestep.");
+            if (constraints.state_is_valid && !constraints.state_is_valid(state))
+                throw std::invalid_argument("Embedded RK requires a physically valid starting state.");
 
             std::array<std::vector<double>, Stages> slopes;
             for (auto& slope : slopes)
@@ -204,8 +241,23 @@ namespace math
             double h = dt;
             for (int attempt = 0; attempt < max_attempts; ++attempt)
             {
-                compute_stages(state, evaluate, h, slopes, trial);
+                const double limit = compute_stages(state, evaluate, h, slopes, trial, constraints);
+                if (limit < h)
+                {
+                    // Restart from the accepted state if any stage violates a physical constraint.
+                    h = smaller_timestep(h, std::min(limit, 0.9 * h));
+                    continue;
+                }
+
                 form_candidates(state, h, slopes, high, low);
+                if (constraints.state_is_valid && !constraints.state_is_valid(high))
+                {
+                    h = smaller_timestep(h, 0.5 * h);
+                    continue;
+                }
+
+                check_finite(high);
+                check_finite(low);
 
                 const double error = scaled_error(state, high, low);
                 const double next = next_timestep(h, error);
@@ -213,23 +265,22 @@ namespace math
                 if (error <= 1.0)
                 {
                     std::copy(high.begin(), high.end(), state.begin());
-                    return {h, next};
+                    return {h, std::min(next, limit)};
                 }
 
-                if (next <= 0.0 || next >= h)
-                    throw std::runtime_error("Embedded RK cannot shrink the timestep.");
-
-                h = next;
+                h = smaller_timestep(h, next);
             }
 
             throw std::runtime_error("Embedded RK exceeded its retry limit.");
         }
 
-    private:
-        using Slopes = std::array<std::vector<double>, Stages>;
-
-        Tableau<Stages> tableau_;
-        EmbeddedRKTolerances tolerances_;
+        /** @brief Checks that a retry can make progress with a shorter positive timestep. */
+        static double smaller_timestep(double current, double next)
+        {
+            if (next <= 0.0 || next >= current)
+                throw std::runtime_error("Embedded RK cannot shrink the timestep.");
+            return next;
+        }
 
         /**
          * @brief Adds one weighted slope to a trial or candidate.
@@ -277,10 +328,14 @@ namespace math
          * @param[in] h Duration of the current trial.
          * @param[out] slopes One full-state derivative buffer per stage.
          * @param[out] trial Scratch buffer for the current stage state.
+         * @param[in] constraints Optional physical-state and stability checks.
+         * @return Smallest stage limit. A value below h means the trial must be retried.
          */
-        void compute_stages(std::span<const double> state, const ComputeDerivative& evaluate,
-                            double h, Slopes& slopes, std::span<double> trial) const
+        double compute_stages(std::span<const double> state, const ComputeDerivative& evaluate,
+                              double h, Slopes& slopes, std::span<double> trial,
+                              const SplitDerivatives& constraints) const
         {
+            double limit = std::numeric_limits<double>::infinity();
             for (std::size_t i = 0; i < Stages; ++i)
             {
                 std::copy(state.begin(), state.end(), trial.begin());
@@ -289,10 +344,25 @@ namespace math
                     add_scaled_derivative(slopes[j], trial, h, tableau_.a[i][j]);
                 }
 
+                // Reject invalid trial energies before a solver tries to compute the gas pressure.
+                if (constraints.state_is_valid && !constraints.state_is_valid(trial))
+                    return 0.5 * h;
+
                 check_finite(trial);
                 evaluate(trial, slopes[i]);
                 check_finite(slopes[i]);
+
+                if (constraints.timestep_limit)
+                {
+                    const double stage_limit = constraints.timestep_limit();
+                    if (!(stage_limit > 0.0))
+                        throw std::runtime_error("Embedded RK received an invalid physics timestep limit.");
+                    limit = std::min(limit, stage_limit);
+                    if (limit < h)
+                        return limit;
+                }
             }
+            return limit;
         }
 
         /**
@@ -314,9 +384,6 @@ namespace math
                 add_scaled_derivative(slopes[i], high, h, tableau_.b_high[i]);
                 add_scaled_derivative(slopes[i], low, h, tableau_.b_low[i]);
             }
-
-            check_finite(high);
-            check_finite(low);
         }
 
         /**

@@ -3,12 +3,38 @@
 #include "integrators/leapfrog.h"
 #include "integrators/rk4.h"
 #include "integrators/rk4-embedded.h"
+#include "integrators/sph-leapfrog.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <stdexcept>
 #include <vector>
 
 namespace math
 {
+    StepResult Integrator::step_split(std::span<double> state, const SplitDerivatives& evaluate, double dt) const
+    {
+        if (!supports_general_state())
+            throw std::invalid_argument("This integrator requires a different state layout for gas timesteps.");
+
+        return step(state, combine_split_derivatives(evaluate, state.size()), dt);
+    }
+
+    Integrator::ComputeDerivative Integrator::combine_split_derivatives(const SplitDerivatives& evaluate,
+                                                                       std::size_t state_size)
+    {
+        // Unsplit methods evaluate both operators at the same stage state and add the rates.
+        return [&evaluate, gravity_rates = std::vector<double>(state_size)](
+            std::span<const double> trial, std::span<double> derivatives) mutable
+        {
+            evaluate.gravity_kick(trial, gravity_rates);
+            evaluate.drift_and_hydro(trial, derivatives);
+            for (std::size_t i = 0; i < derivatives.size(); ++i)
+                derivatives[i] += gravity_rates[i];
+        };
+    }
+
     StepResult EulerIntegrator::step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const
     {
         std::vector<double> derivatives(state.size());
@@ -99,6 +125,42 @@ namespace math
             state[i] += (dt / 6) * (k1[i] + 2*k2[i] + 2*k3[i] + k4[i]);
         }
 
+        return {dt, dt};
+    }
+
+    StepResult SphLeapfrogIntegrator::step_split(std::span<double> state, const SplitDerivatives& evaluate,
+                                                double dt) const
+    {
+        if (!std::isfinite(dt) || dt <= 0.0 || !evaluate.gravity_kick || !evaluate.drift_and_hydro)
+            throw std::invalid_argument("SPH Leapfrog requires a positive finite timestep and both derivative callbacks.");
+
+        const double half_dt = 0.5 * dt;
+        std::vector<double> candidate(state.begin(), state.end());
+        std::vector<double> rates(state.size());
+        std::vector<double> midpoint(state.size());
+
+        // 1. Kick velocities using gravity at the starting positions. Positions and u stay fixed.
+        evaluate.gravity_kick(candidate, rates);
+        for (std::size_t i = 0; i < state.size(); ++i)
+            candidate[i] += half_dt * rates[i];
+
+        // 2. Predict position, velocity, and energy at the midpoint using only drift and hydro.
+        // Reevaluate pressure and viscosity at that trial state before advancing the full interval.
+        evaluate.drift_and_hydro(candidate, rates);
+        for (std::size_t i = 0; i < state.size(); ++i)
+            midpoint[i] = candidate[i] + half_dt * rates[i];
+
+        evaluate.drift_and_hydro(midpoint, rates);
+        for (std::size_t i = 0; i < state.size(); ++i)
+            candidate[i] += dt * rates[i];
+
+        // 3. Recompute gravity at the new positions and finish the velocity kick.
+        evaluate.gravity_kick(candidate, rates);
+        for (std::size_t i = 0; i < state.size(); ++i)
+            candidate[i] += half_dt * rates[i];
+
+        // Publish the candidate only after all four evaluations succeed.
+        std::ranges::copy(candidate, state.begin());
         return {dt, dt};
     }
 

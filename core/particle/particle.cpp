@@ -1,6 +1,7 @@
 #include "particle.h"
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 
 ParticleBatch::ParticleBatch(std::string name)
@@ -34,6 +35,23 @@ ParticleId ParticleBatch::add(const ParticleInitialConditions& p)
     ++next_particle_;
 
     return ParticleId{id};
+}
+
+std::optional<std::size_t> ParticleBatch::erase(ParticleId id)
+{
+    const auto found = batch_.find(id.index);
+    if (found == batch_.end())
+        return std::nullopt;
+
+    const auto slot = found->second;
+    const auto erase_field = [slot](auto& field) { field.erase(field.begin() + slot); };
+    std::apply([&](auto&... fields) { (erase_field(fields), ...); },
+               std::tie(names_, x_, y_, z_, vx_, vy_, vz_, masses_, radii_));
+    batch_.erase(found);
+    for (auto& entry : batch_)
+        if (entry.second > slot)
+            --entry.second;
+    return slot;
 }
 
 double ParticleBatch::mass(const ParticleId& pId) const
@@ -87,6 +105,11 @@ void ParticleBatch::setState(const ParticleId& pId, const std::array<double, 3>&
 std::span<const double> ParticleBatch::masses() const
 {
     return masses_;
+}
+
+std::span<const double> ParticleBatch::radii() const
+{
+    return radii_;
 }
 
 std::span<const double> ParticleBatch::x() const

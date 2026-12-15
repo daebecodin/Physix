@@ -1,3 +1,8 @@
+/**
+ * @file
+ * @brief Octree construction and walks for exact radius queries and Barnes–Hut gravity.
+ */
+
 #include "bhtree.h"
 #include "math/gravity_detail.h"
 
@@ -21,6 +26,69 @@ namespace math
         constexpr std::size_t octantCount = 1 << dimensions;
         constexpr std::size_t leafCapacity = 8;
         constexpr std::size_t maxDepth = 48;
+
+        using OctantSources = std::array<std::span<std::size_t>, octantCount>;
+
+        /** @brief Reads one packed XYZ triple at its original input index. */
+        Position positionAt(std::span<const double> positions, std::size_t index)
+        {
+            const std::size_t offset = dimensions * index;
+            return {positions[offset], positions[offset + 1], positions[offset + 2]};
+        }
+
+        /** @brief Axis-aligned bounds of the actual source positions inside a node. */
+        struct Bounds
+        {
+            Position minimum;
+            Position maximum;
+
+            /** @brief Expands the bounds to include an entire child. */
+            void include(const Bounds& child)
+            {
+                for (std::size_t axis = 0; axis < dimensions; ++axis)
+                {
+                    minimum[axis] = std::min(minimum[axis], child.minimum[axis]);
+                    maximum[axis] = std::max(maximum[axis], child.maximum[axis]);
+                }
+            }
+
+            /**
+             * @brief Checks whether a sphere can reach any point inside these bounds.
+             * @param center Query sphere center.
+             * @param radius Query sphere radius.
+             * @return True if the closest point in the bounds is at most radius away.
+             */
+            bool reaches(const Position& center, double radius) const
+            {
+                Position offset{};
+                for (std::size_t axis = 0; axis < dimensions; ++axis)
+                {
+                    // Clamp to the closest point of the box on each axis.
+                    const double closest = std::clamp(center[axis], minimum[axis], maximum[axis]);
+                    offset[axis] = closest - center[axis];
+                }
+                const auto& [dx, dy, dz] = offset;
+                return std::hypot(dx, dy, dz) <= radius;
+            }
+        };
+
+        /**
+         * @brief Computes tight bounds for a nonempty set of source indices.
+         * @param positions Packed XYZ coordinates of the indexed points.
+         * @param sources Original indices of the enclosed points.
+         * @return Componentwise minimum and maximum coordinates.
+         */
+        Bounds boundsOf(std::span<const double> positions, std::span<const std::size_t> sources)
+        {
+            const auto first = positionAt(positions, sources.front());
+            Bounds bounds{first, first};
+            for (const std::size_t index : sources.subspan(1))
+            {
+                const auto position = positionAt(positions, index);
+                bounds.include({position, position});
+            }
+            return bounds;
+        }
 
         /** @brief Records whether the traversal must open the target's cell. */
         enum class TargetLocation
@@ -57,6 +125,14 @@ namespace math
                 return true;
             }
         };
+
+        Cube enclosingCube(const Bounds& bounds);
+
+        /** @brief Stops subdividing at the leaf capacity or the representable depth limit. */
+        bool isLeaf(const Cube& cube, std::size_t sourceCount, std::size_t depth)
+        {
+            return sourceCount <= leafCapacity || depth == maxDepth || cube.halfWidth / 2.0 == 0.0;
+        }
 
         /** @brief A cell's total mass and mass-weighted center. */
         struct MassDistribution
@@ -97,12 +173,6 @@ namespace math
                 Position accelerationAt(std::size_t targetIndex) const;
 
             private:
-                using OctantSources = std::array<std::span<std::size_t>, octantCount>;
-
-                Position positionAt(std::size_t index) const;
-                Cube rootCube() const;
-                OctantSources splitOctants(std::span<std::size_t> sources,
-                                           const Position& center) const;
                 std::unique_ptr<Node> buildNode(const Cube& cube, std::span<std::size_t> sources,
                                                 std::size_t depth) const;
                 bool canApproximate(const Node& node, const Position& target) const;
@@ -130,7 +200,7 @@ namespace math
             sources_.reserve(masses_.size());
             for (std::size_t index = 0; index < masses_.size(); ++index)
             {
-                const auto position = positionAt(index);
+                const auto position = positionAt(positions_, index);
                 if (!std::ranges::all_of(position, [](double value) { return std::isfinite(value); }))
                     throw std::invalid_argument("Barnes–Hut positions must be finite.");
 
@@ -143,30 +213,13 @@ namespace math
             }
 
             if (!sources_.empty())
-                root_ = buildNode(rootCube(), sources_, 0);
+                root_ = buildNode(enclosingCube(boundsOf(positions_, sources_)), sources_, 0);
         }
 
-        Position BarnesHutTree::positionAt(std::size_t index) const
+        /** @brief Encloses the source bounds in a cube for octant partitioning. */
+        Cube enclosingCube(const Bounds& bounds)
         {
-            const std::size_t offset = dimensions * index;
-            return {positions_[offset], positions_[offset + 1], positions_[offset + 2]};
-        }
-
-        /** @brief Encloses the source positions in a cube. */
-        Cube BarnesHutTree::rootCube() const
-        {
-            Position minimum = positionAt(sources_.front());
-            Position maximum = minimum;
-            for (const std::size_t index : sources_)
-            {
-                const auto position = positionAt(index);
-                for (std::size_t axis = 0; axis < dimensions; ++axis)
-                {
-                    minimum[axis] = std::min(minimum[axis], position[axis]);
-                    maximum[axis] = std::max(maximum[axis], position[axis]);
-                }
-            }
-
+            const auto& [minimum, maximum] = bounds;
             Cube cube;
             for (std::size_t axis = 0; axis < dimensions; ++axis)
             {
@@ -191,8 +244,8 @@ namespace math
         }
 
         /** @brief Partitions the shared source indices in place, once per axis. */
-        BarnesHutTree::OctantSources BarnesHutTree::splitOctants(
-            std::span<std::size_t> sources, const Position& center) const
+        OctantSources splitOctants(std::span<const double> positions,
+                                  std::span<std::size_t> sources, const Position& center)
         {
             OctantSources octants{};
             octants[0] = sources;
@@ -207,7 +260,7 @@ namespace math
 
                     const auto upper = std::ranges::partition(group, [&](std::size_t index)
                     {
-                        return positions_[dimensions * index + axis] < center[axis];
+                        return positions[dimensions * index + axis] < center[axis];
                     });
                     const auto lowerCount = static_cast<std::size_t>(upper.begin() - group.begin());
                     octants[octant] = group.first(lowerCount);
@@ -226,15 +279,15 @@ namespace math
             node->cube = cube;
 
             // Keep coincident and tightly clustered sources in a leaf if subdivision runs out.
-            if (sources.size() <= leafCapacity || depth == maxDepth || cube.halfWidth / 2.0 == 0.0)
+            if (isLeaf(cube, sources.size(), depth))
             {
                 node->sources = sources;
                 for (const auto index : sources)
-                    node->distribution.add(masses_[index], positionAt(index));
+                    node->distribution.add(masses_[index], positionAt(positions_, index));
                 return node;
             }
 
-            const auto octants = splitOctants(sources, cube.center);
+            const auto octants = splitOctants(positions_, sources, cube.center);
             for (std::size_t octant = 0; octant < octantCount; ++octant)
             {
                 if (octants[octant].empty())
@@ -276,7 +329,7 @@ namespace math
                 for (const auto sourceIndex : node.sources)
                 {
                     if (sourceIndex != targetIndex)
-                        addAcceleration(target, positionAt(sourceIndex), masses_[sourceIndex], acceleration);
+                        addAcceleration(target, positionAt(positions_, sourceIndex), masses_[sourceIndex], acceleration);
                 }
                 return;
             }
@@ -305,13 +358,134 @@ namespace math
             Position acceleration{};
             if (root_)
             {
-                const auto target = positionAt(targetIndex);
+                const auto target = positionAt(positions_, targetIndex);
                 const auto location = root_->cube.contains(target)
                     ? TargetLocation::Inside : TargetLocation::Outside;
                 accumulateAcceleration(*root_, targetIndex, target, location, acceleration);
             }
             return acceleration;
         }
+
+        /** @brief Spatial query node with tight bounds and no gravitational data. */
+        struct RadiusNode
+        {
+            Bounds bounds{};
+            std::span<const std::size_t> sources;
+            std::array<std::unique_ptr<RadiusNode>, octantCount> children;
+        };
+
+        /**
+         * @brief Builds query nodes using the same octant partitioning as gravity.
+         * @param positions Packed XYZ coordinates for all indexed points.
+         * @param cube Cell used to partition the contents into octants.
+         * @param sources Nonempty span of original point indices to partition in place.
+         * @param depth Current subdivision depth, measured from the root.
+         * @return Node whose query bounds enclose all its points.
+         */
+        std::unique_ptr<RadiusNode> buildRadiusNode(std::span<const double> positions, const Cube& cube,
+                                                    std::span<std::size_t> sources, std::size_t depth)
+        {
+            auto node = std::make_unique<RadiusNode>();
+            if (isLeaf(cube, sources.size(), depth))
+            {
+                node->bounds = boundsOf(positions, sources);
+                node->sources = sources;
+                return node;
+            }
+
+            // Use actual point bounds rather than rounded child cube boundaries for pruning.
+            const auto first = positionAt(positions, sources.front());
+            node->bounds = {first, first};
+            const auto octants = splitOctants(positions, sources, cube.center);
+            for (std::size_t octant = 0; octant < octantCount; ++octant)
+            {
+                if (octants[octant].empty())
+                    continue;
+
+                auto child = buildRadiusNode(positions, cube.child(octant), octants[octant], depth + 1);
+                node->bounds.include(child->bounds);
+                node->children[octant] = std::move(child);
+            }
+            return node;
+        }
+
+        /**
+         * @brief Walks intersecting nodes and measures exact distances at the leaves.
+         * @param node Current node in the query tree.
+         * @param positions Packed XYZ coordinates for all indexed points.
+         * @param center Center of the query sphere.
+         * @param radius Exclusive distance cutoff.
+         * @param matches Output indices to append.
+         */
+        void collectWithinRadius(const RadiusNode& node, std::span<const double> positions,
+                                 const Position& center, double radius, std::vector<std::size_t>& matches)
+        {
+            if (!node.bounds.reaches(center, radius))
+                return;
+
+            // A box intersection only makes the points candidates. Test each leaf distance.
+            const auto& [cx, cy, cz] = center;
+            for (const std::size_t index : node.sources)
+            {
+                const auto [x, y, z] = positionAt(positions, index);
+                if (std::hypot(x - cx, y - cy, z - cz) < radius)
+                    matches.push_back(index);
+            }
+
+            for (const auto& child : node.children)
+            {
+                if (child)
+                    collectWithinRadius(*child, positions, center, radius, matches);
+            }
+        }
+    }
+
+    /** @brief Owns the position snapshot and the index storage borrowed by the leaves. */
+    struct Octree::Index
+    {
+        explicit Index(std::span<const double> input)
+            : positions(input.begin(), input.end()), sources(input.size() / dimensions)
+        {
+            // Index all positions. Callers can supply gas positions alone for an SPH query.
+            std::iota(sources.begin(), sources.end(), std::size_t{0});
+            if (!sources.empty())
+                root = buildRadiusNode(positions, enclosingCube(boundsOf(positions, sources)), sources, 0);
+        }
+
+        std::vector<double> positions;
+        std::vector<std::size_t> sources;
+        std::unique_ptr<RadiusNode> root;
+    };
+
+    Octree::Octree(std::span<const double> positions)
+    {
+        if (positions.size() % dimensions != 0 ||
+            !std::ranges::all_of(positions, [](double value) { return std::isfinite(value); }))
+            throw std::invalid_argument("Octree positions must be finite XYZ triples.");
+
+        index_ = std::make_unique<Index>(positions);
+    }
+
+    Octree::~Octree() = default;
+
+    std::vector<std::size_t> Octree::query_radius(const std::array<double, 3>& center, double radius) const
+    {
+        std::vector<std::size_t> matches;
+        query_radius(center, radius, matches);
+        return matches;
+    }
+
+    void Octree::query_radius(const std::array<double, 3>& center, double radius,
+                              std::vector<std::size_t>& matches) const
+    {
+        if (!std::isfinite(radius) || radius < 0.0 ||
+            !std::ranges::all_of(center, [](double coordinate) { return std::isfinite(coordinate); }))
+            throw std::invalid_argument("Octree radius queries require a finite center and a finite nonnegative radius.");
+
+        // Keep the allocation available for the next query.
+        matches.clear();
+        if (index_->root && radius > 0.0)
+            collectWithinRadius(*index_->root, index_->positions, center, radius, matches);
     }
 
     void computeBarnesHutAccelerations(std::span<const double> positions,

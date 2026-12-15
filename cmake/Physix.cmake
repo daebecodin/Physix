@@ -43,7 +43,13 @@ if(NOT TARGET physix)
         "${PHYSIX_ROOT}/core/math/ode.cpp"
         "${PHYSIX_ROOT}/core/math/orbital.cpp"
         "${PHYSIX_ROOT}/core/math/projectile.cpp"
+        # Orbital initial conditions are shared by demos and other Physix callers.
+        "${PHYSIX_ROOT}/core/orbit/circular_belt.cpp"
         "${PHYSIX_ROOT}/core/particle/particle.cpp"
+        # Both SPH formulations and gas sampling share the solver interface used by System.
+        "${PHYSIX_ROOT}/core/sph/adaptive_sph.cpp"
+        "${PHYSIX_ROOT}/core/sph/sampling.cpp"
+        "${PHYSIX_ROOT}/core/sph/sph.cpp"
         "${PHYSIX_ROOT}/core/system/gravity_solver.cpp"
     )
 

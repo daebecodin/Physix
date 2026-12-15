@@ -24,13 +24,16 @@ struct Trajectory {
  * plane.
  * @param paths One coordinate history per body, with samples in time order.
  * @param options Plot dimension, axis labels, title, and 3D view settings.
- * @param wait Whether to wait for Enter after drawing the figure.
+ * @param wait Matplot++ can return immediately. Use a grouped plot overload for multiple ImPlot3D views.
  * @throws std::invalid_argument If the coordinate arrays used by the plot have
  * different lengths.
  */
 void trajectory(const std::string_view name,
                 const std::vector<Trajectory> &paths,
                 const Options &options = {}, bool wait = true);
+
+/** @brief Displays one group of trajectories using the selected backend. */
+void plot(std::string_view name, const std::vector<Trajectory>& paths, const Options& options = {});
 
 /*
  * @brief When closing one graph to open the next, main closes as soon as the

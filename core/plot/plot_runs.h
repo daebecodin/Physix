@@ -9,7 +9,7 @@ namespace Physix::Plot
 {
     /**
      * @brief Draws the trajectory and relative energy error for each run.
-     * @details Waits for Enter after all figures are drawn.
+     * @details Matplot++ waits for Enter. ImPlot3D displays the runs in one interactive window.
      * @param names One trajectory window name per run, in the same order as runs.
      * @param runs One recorded history per integrator.
      * @param options Appearance of the trajectory plots.

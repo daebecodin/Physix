@@ -1,0 +1,8 @@
+option(PHYSIX_USE_VENDORED_SDL "Build SDL from a local source checkout" OFF)
+if(PHYSIX_USE_VENDORED_SDL)
+    set(PHYSIX_SDL_SOURCE_DIR "${PHYSIX_ROOT}/vendored/SDL" CACHE PATH "SDL source checkout")
+    enable_language(C)
+    add_subdirectory("${PHYSIX_SDL_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/vendored/SDL" EXCLUDE_FROM_ALL)
+else()
+    find_package(SDL3 3.2 CONFIG REQUIRED COMPONENTS SDL3-shared)
+endif()

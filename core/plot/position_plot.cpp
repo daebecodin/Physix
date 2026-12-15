@@ -1,4 +1,5 @@
 #include "position_plot.h"
+#include "plot/plot_backends.h"
 #include "plot/plot_figure.h"
 #include "plot/plot_text.h"
 
@@ -11,7 +12,6 @@
 #include <locale>
 #include <memory>
 #include <sstream>
-#include <stdexcept>
 #include <string_view>
 
 /**
@@ -82,25 +82,10 @@ namespace {
  * @details Draws default markers in one scatter series. With per-particle styles,
  * each marker is drawn separately so it can carry its own label and tooltip.
  */
-void Physix::Plot::positions(const std::vector<double>& x, const std::vector<double>& y,
+void Physix::Plot::detail::matplot_positions(const std::vector<double>& x, const std::vector<double>& y,
         const std::vector<double>& z, const Options& options)
 {
     const bool three_dimensional = options.dimension == Dimension::ThreeD;
-    if (x.size() != y.size() || (three_dimensional && x.size() != z.size()))
-    {
-        // Each particle needs one coordinate for every displayed axis.
-        throw std::invalid_argument("Plot coordinate arrays must have the same size.");
-    }
-    if (!options.points.empty() && options.points.size() != x.size())
-    {
-        // A style and its particle share the same index.
-        throw std::invalid_argument("Pass one point style per particle, or leave points empty.");
-    }
-    if (!std::isfinite(options.marker_size) || options.marker_size <= 0.0f)
-    {
-        throw std::invalid_argument("Plot marker size must be positive and finite.");
-    }
-
     const auto figure = detail::make_figure(std::nullopt, false);
     const auto axes = matplot::gca();
     // Keep all of the individual markers on the same axes.

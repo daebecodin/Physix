@@ -1,14 +1,10 @@
 #include "trajectory.h"
+#include "plot/plot_backends.h"
 #include "plot_text.h"
-#include <span>
-#include <vector>
-#include <string_view>
 #include <matplot/matplot.h>
-#include <stdexcept>
-#include <iostream>
-#include <string_view>
 
-void Physix::Plot::trajectory(const std::string_view name, const std::vector<Trajectory>& paths, const Options& options, bool wait)
+void Physix::Plot::detail::matplot_trajectory(std::string_view name, const std::vector<Trajectory>& paths,
+                                            const Options& options, bool wait)
 {
     const bool is_3d = options.dimension == Dimension::ThreeD;
 
@@ -33,12 +29,6 @@ void Physix::Plot::trajectory(const std::string_view name, const std::vector<Tra
      */
     for (const auto& [x, y, z] : paths)
     {
-        if (x.size() != y.size() || (is_3d && x.size() != z.size()))
-        {
-            // Each sample needs a coordinate for every axis used by the plot.
-            throw std::invalid_argument("Plot coordinate arrays must have the same size.");
-        }
-
         /*
          * Skip empty paths so there is no attempt to read a last sample or draw an empty line.
          */
@@ -104,22 +94,4 @@ void Physix::Plot::trajectory(const std::string_view name, const std::vector<Tra
     {
         figure->draw();
     }
-}
-
-void Physix::Plot::plot(std::span<const std::string_view> names, std::span<const std::vector<Trajectory>> path_sets, const Options& options)
-{
-   if (names.size() != path_sets.size())
-   {
-       throw std::invalid_argument("Each plot needs one figure name");
-   }
-   
-   for (std::size_t i = 0; i < path_sets.size(); ++i)
-   {
-       trajectory(names[i], path_sets[i], options, false);
-   }
-    
-    std::cin.get();
-
-
-
 }

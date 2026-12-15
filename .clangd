@@ -2,6 +2,11 @@ CompileFlags:
   CompilationDatabase: build
 ---
 If:
+  PathMatch: '(render/.*|demos/renderer\.cpp)'
+CompileFlags:
+  CompilationDatabase: build/sdl-release
+---
+If:
   PathMatch: '.*\.h'
 CompileFlags:
   Add: [-xc++, -std=c++20]

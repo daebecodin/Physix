@@ -20,6 +20,14 @@ namespace Physix::Plot {
         ThreeD
     };
 
+    /** @brief Renderer selected independently of the coordinate dimension. */
+    enum class Backend
+    {
+        Default, ///< Prefer ImPlot3D when enabled, otherwise use Matplot++.
+        Matplot,
+        ImPlot3D
+    };
+
     /** @brief Optional appearance and text for one particle marker. */
     struct PointStyle
     {
@@ -45,6 +53,7 @@ namespace Physix::Plot {
         std::vector<PointStyle> points {}; ///< One style per particle in insertion order, or empty for defaults.
         /// XYZ offset from the plot center toward the camera. Overrides the angles in 3D.
         std::optional<std::array<float, 3>> camera_offset {};
+        Backend backend = Backend::Default;
     };
 
     /*
@@ -71,6 +80,9 @@ namespace Physix::Plot {
          */
         void plot(const Physix::Plot::Options& options = {}) const;
     };
+
+    /** @brief Draws a particle snapshot using the selected backend. */
+    void plot(const PositionSnapshot& snapshot, const Options& options = {});
 
     /**
      * @brief Shows the particles at one instant as a 2D or 3D scatter plot.

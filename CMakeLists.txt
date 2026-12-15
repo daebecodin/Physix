@@ -3,28 +3,52 @@ project(physix LANGUAGES CXX)
 
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/Physix.cmake")
 
+option(PHYSIX_ENABLE_MATPLOT "Build Matplot++ plotting and plot demos" OFF)
+option(PHYSIX_ENABLE_SDL_GPU "Build the Physix SDL app and renderer demos" OFF)
+option(PHYSIX_ENABLE_IMPLOT3D "Enable interactive ImPlot3D plots through Dear ImGui and SDL3" OFF)
+
+if(PHYSIX_ENABLE_SDL_GPU OR PHYSIX_ENABLE_IMPLOT3D)
+    include(cmake/SDLDependency.cmake)
+    include(cmake/ImGui.cmake)
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
-    # The SPH and contact test sources require implementations absent from this tree.
     physix_add_executable(particle_tests SOURCES tests/particle_test.cpp)
     add_test(NAME particle COMMAND particle_tests)
     physix_add_executable(system_tests SOURCES tests/system_test.cpp)
     add_test(NAME system COMMAND system_tests)
 endif()
 
-find_package(Matplot++ CONFIG REQUIRED)
-target_sources(physix PRIVATE
-    core/plot/plot_figure.cpp
-    core/plot/position_plot.cpp
-    core/plot/trajectory.cpp
-    core/plot/energy.cpp
-    core/plot/plot_runs.cpp
-    core/plot/diagnostics.cpp
-)
-target_link_libraries(physix PRIVATE Matplot++::matplot)
+if(PHYSIX_ENABLE_MATPLOT)
+    find_package(Matplot++ CONFIG REQUIRED)
+    target_sources(physix PRIVATE
+        core/plot/plot_figure.cpp
+        core/plot/position_plot.cpp
+        core/plot/trajectory.cpp
+        core/plot/energy.cpp
+        core/plot/diagnostics.cpp
+    )
+    target_link_libraries(physix PRIVATE Matplot++::matplot)
+    target_compile_definitions(physix PRIVATE PHYSIX_HAS_MATPLOT)
+endif()
 
-physix_add_executable(initial_positions_2D SOURCES demos/initial_positions_2D.cpp)
-physix_add_executable(initial_positions_3D SOURCES demos/initial_positions_3D.cpp)
-physix_add_executable(fixed_step_comparison SOURCES demos/fixed_step_comparison.cpp)
-physix_add_executable(integrator_comparison SOURCES demos/integrator_comparison.cpp)
-physix_add_executable(adaptive_integrator_comparison SOURCES demos/adaptive_integrator_comparison.cpp)
+if(PHYSIX_ENABLE_MATPLOT OR PHYSIX_ENABLE_IMPLOT3D)
+    physix_add_executable(initial_positions_2D SOURCES demos/initial_positions_2D.cpp)
+    physix_add_executable(initial_positions_3D SOURCES demos/initial_positions_3D.cpp)
+    physix_add_executable(fixed_step_comparison SOURCES demos/fixed_step_comparison.cpp)
+    physix_add_executable(integrator_comparison SOURCES demos/integrator_comparison.cpp)
+    physix_add_executable(adaptive_integrator_comparison SOURCES demos/adaptive_integrator_comparison.cpp)
+    physix_add_executable(asteroid_belt SOURCES demos/asteroid_belt.cpp)
+endif()
+
+target_sources(physix PRIVATE core/plot/plot_runs.cpp core/plot/animation.cpp)
+
+if(PHYSIX_ENABLE_IMPLOT3D)
+    include(cmake/ImPlot3D.cmake)
+endif()
+
+if(PHYSIX_ENABLE_SDL_GPU)
+    include(cmake/SDLRenderer.cmake)
+    include(cmake/SDLApp.cmake)
+endif()

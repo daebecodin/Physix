@@ -1,14 +1,13 @@
 #include "plot/diagnostics.h"
+#include "plot/plot_backends.h"
 #include "plot/plot_figure.h"
 #include "plot/plot_text.h"
 #include <matplot/matplot.h>
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cmath>
 #include <iomanip>
 #include <limits>
-#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -17,64 +16,28 @@
 
 namespace
 {
-    struct PerformancePoint
-    {
-        double log_energy_error;
-        double log_runtime_seconds;
-    };
-
-    using PerformanceCurves = std::map<std::string, std::vector<PerformancePoint>>;
-
     void check_samples(const PositionHistory& history, std::size_t count)
     {
         if (history.times.empty() || history.times.size() != count)
             throw std::invalid_argument("Each saved time needs one diagnostic sample.");
     }
 
-    PerformanceCurves group_performance_points(std::span<const IntegratorBenchmarkResult> timings)
+    void draw_performance_curve(const matplot::axes_handle& axes,
+                                const Physix::Plot::detail::PerformanceCurve& data,
+                                std::string_view style)
     {
-        if (timings.empty())
-            throw std::invalid_argument("Provide at least one integrator benchmark result.");
-
-        PerformanceCurves curves;
-        for (const auto& [name, milliseconds, error, dt] : timings)
-        {
-            if (!std::isfinite(error) || error <= 0.0 ||
-                !std::isfinite(milliseconds) || milliseconds <= 0.0 ||
-                !std::isfinite(dt) || dt <= 0.0)
-            {
-                throw std::invalid_argument(
-                        "Integrator performance requires positive, finite energy errors, runtimes, and timesteps.");
-            }
-
-            // Transform before Matplot++ serializes the data so tiny errors retain their precision.
-            // Subtracting three from log10(milliseconds) converts the runtime to log10(seconds).
-            curves[name].push_back({std::log10(error), std::log10(milliseconds) - 3.0});
-        }
-
-        return curves;
-    }
-
-    void draw_performance_curve(
-            const matplot::axes_handle& axes, 
-            std::string_view name,
-            std::vector<PerformancePoint>& points,
-            std::string_view style)
-    {
-        std::ranges::sort(points, {}, &PerformancePoint::log_energy_error);
         std::vector<double> energy_errors;
         std::vector<double> runtimes;
-
-        energy_errors.reserve(points.size());
-        runtimes.reserve(points.size());
-        for (const auto& [log_energy_error, log_runtime_seconds] : points)
-        {
-            energy_errors.push_back(log_energy_error);
-            runtimes.push_back(log_runtime_seconds);
-        }
+        energy_errors.reserve(data.energy_errors.size());
+        runtimes.reserve(data.runtimes_seconds.size());
+        // Transform before Matplot++ serializes the data to preserve tiny values.
+        for (double error : data.energy_errors)
+            energy_errors.push_back(std::log10(error));
+        for (double seconds : data.runtimes_seconds)
+            runtimes.push_back(std::log10(seconds));
 
         const auto curve = axes->plot(energy_errors, runtimes, style);
-        curve->display_name(Physix::Plot::detail::plot_text(name));
+        curve->display_name(Physix::Plot::detail::plot_text(data.name));
         curve->color(matplot::color::black);
         curve->marker_face(true);
         curve->marker_size(8.0f);
@@ -154,9 +117,8 @@ namespace Physix::Plot
         detail::display_figure(figure, wait);
     }
 
-    void integrator_performance(std::span<const IntegratorBenchmarkResult> timings, bool wait)
+    void detail::matplot_performance(std::span<const PerformanceCurve> curves, bool wait)
     {
-        auto curves = group_performance_points(timings);
         const auto figure = detail::make_figure("Integrator performance", /*suppress_warnings=*/true);
         figure->size(800, 500);
         figure->color(matplot::color::white);
@@ -170,9 +132,9 @@ namespace Physix::Plot
         axes->hold(true);
         constexpr std::array<std::string_view, 4> styles{"--o", ":s", "-v", "-.d"};
         std::size_t index = 0;
-        for (auto& [name, points] : curves)
+        for (const auto& curve : curves)
         {
-            draw_performance_curve(axes, name, points, styles[index % styles.size()]);
+            draw_performance_curve(axes, curve, styles[index % styles.size()]);
             ++index;
         }
 

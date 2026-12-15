@@ -35,6 +35,7 @@ struct PositionHistory
  * @param save_every Number of completed steps between saved samples.
  * @param orbit Body slots to sample for eccentricity and period, if selected.
  * @param end_time Absolute simulation time to reach, if selected.
+ * @param sph_solver Optional override for the system's configured SPH solver.
  **/
 struct RecordParams
 {
@@ -46,6 +47,7 @@ struct RecordParams
     std::size_t save_every;
     std::optional<orbit::OrbitPair> orbit = std::nullopt;
     std::optional<double> end_time = std::nullopt;
+    const sph::Solver* sph_solver = nullptr; ///< Borrows the solver for the duration of recording.
 
 };
 
@@ -58,7 +60,7 @@ struct RecordParams
  */
 inline PositionHistory record_position(const RecordParams& params)
 {
-    const auto [name, initial_system, integrator, initial_dt, steps, save_every, orbit, end_time] = params;
+    const auto [name, initial_system, integrator, initial_dt, steps, save_every, orbit, end_time, sph_solver] = params;
     auto system = initial_system;
     double dt = initial_dt;
 
@@ -99,7 +101,10 @@ inline PositionHistory record_position(const RecordParams& params)
                 proposal = std::nextafter(proposal, 0.0);
         }
 
-        dt = system.step(proposal, integrator).dt_next;
+        // Both paths record the same output. Gas runs also advance the internal energy of each gas particle.
+        const auto result = sph_solver ? system.step(proposal, integrator, *sph_solver)
+                                       : system.step(proposal, integrator);
+        dt = result.dt_next;
 
         if ((step + 1) % save_every == 0 || (end_time && system.time() == *end_time))
             save_sample();

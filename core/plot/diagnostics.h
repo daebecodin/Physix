@@ -24,10 +24,13 @@ namespace Physix::Plot
     /**
      * @brief Plots median integration runtime in seconds against final relative energy error on log scales.
      * @param timings Benchmark results grouped into curves by name and ordered by measured error.
-     * @param wait Whether to wait for the figure to close.
+     * @param wait Whether to wait for the figure to close. ImPlot3D uses a blocking window.
      * @throws std::invalid_argument If the results are empty or contain nonpositive or nonfinite values.
      */
     void integrator_performance(std::span<const IntegratorBenchmarkResult> timings, bool wait = true);
+
+    /** @brief Plots the same benchmark with an explicit backend. */
+    void integrator_performance(std::span<const IntegratorBenchmarkResult> timings, Backend backend, bool wait = true);
 
     /** @brief Plots changes in eccentricity and period against elapsed orbital periods. */
     void eccentricity_evolution(const PositionHistory& history, bool wait = true);

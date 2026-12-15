@@ -31,9 +31,9 @@ void Physix::Plot::trajectory(const std::string_view name, const std::vector<Tra
     /*
      * Draw one line per body and collect one endpoint per nonempty path.
      */
-    for (const auto& path : paths)
+    for (const auto& [x, y, z] : paths)
     {
-        if (path.x.size() != path.y.size() || (is_3d && path.x.size() != path.z.size()))
+        if (x.size() != y.size() || (is_3d && x.size() != z.size()))
         {
             // Each sample needs a coordinate for every axis used by the plot.
             throw std::invalid_argument("Plot coordinate arrays must have the same size.");
@@ -42,30 +42,30 @@ void Physix::Plot::trajectory(const std::string_view name, const std::vector<Tra
         /*
          * Skip empty paths so there is no attempt to read a last sample or draw an empty line.
          */
-        if (path.x.empty())
+        if (x.empty())
         {
             continue;
         }
 
         // The last entry in each coordinate vector comes from the same saved timestep.
-        final_positions.x.push_back(path.x.back());
-        final_positions.y.push_back(path.y.back());
+        final_positions.x.push_back(x.back());
+        final_positions.y.push_back(y.back());
 
         if (is_3d)
         {
             // A 2D path can leave its Z coordinates empty.
-            final_positions.z.push_back(path.z.back());
+            final_positions.z.push_back(z.back());
         }
 
         if (is_3d)
         {
             // Connect the XYZ points in the order they were saved.
-            axes->plot3(path.x, path.y, path.z);
+            axes->plot3(x, y, z);
         }
         else
         {
             // Project the same path onto the XY plane by leaving out Z.
-            axes->plot(path.x, path.y);
+            axes->plot(x, y);
         }
     }
 
@@ -76,16 +76,17 @@ void Physix::Plot::trajectory(const std::string_view name, const std::vector<Tra
         axes->view(options.azimuth, options.elevation);
     }
 
-    if (!final_positions.x.empty())
+    const auto& [final_x, final_y, final_z] = final_positions;
+    if (!final_x.empty())
     {
         // Draw all the endpoints together as one scatter series on the same axes.
         if (is_3d)
         {
-            axes->scatter3(final_positions.x, final_positions.y, final_positions.z);
+            axes->scatter3(final_x, final_y, final_z);
         }
         else
         {
-            axes->scatter(final_positions.x, final_positions.y);
+            axes->scatter(final_x, final_y);
         }
     }
 

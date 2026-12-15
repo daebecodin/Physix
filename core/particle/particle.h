@@ -170,7 +170,8 @@ class ParticleBatch
  */
 inline void print(std::array<double, 3> vec)
 {
-    std::fputs(std::format("[{}, {}, {}]\n", vec[0], vec[1], vec[2]).c_str(), stdout);
+    const auto& [x, y, z] = vec;
+    std::fputs(std::format("[{}, {}, {}]\n", x, y, z).c_str(), stdout);
 }
 
 

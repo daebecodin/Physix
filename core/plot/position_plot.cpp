@@ -60,15 +60,17 @@ namespace {
             return {};
         }
 
+        const auto& [x, y, z] = position;
+
         // Write coordinates with a decimal point and enough digits to preserve precision.
         std::ostringstream command;
         command.imbue(std::locale::classic());
         command << std::setprecision(std::numeric_limits<double>::max_digits10);
         command << "set label " << id << " \"" << matplot::escape(Physix::Plot::detail::plot_text(text))
-            << "\" at first " << position[0] << ',' << position[1];
+            << "\" at first " << x << ',' << y;
         if (three_dimensional)
         {
-            command << ',' << position[2];
+            command << ',' << z;
         }
         command << ' ' << style << '\n';
         return command.str();
@@ -115,16 +117,16 @@ void Physix::Plot::positions(const std::vector<double>& x, const std::vector<dou
     for (std::size_t index = 0; index < options.points.size(); ++index)
     {
         // Give this particle its own marker so it can carry its own annotations.
-        const auto& style = options.points[index];
+        const auto& [color, label, tooltip, legend_label] = options.points[index];
         const auto point = std::make_shared<AnnotatedPoint>(
                 axes, std::vector{x[index]}, std::vector{y[index]}, "o");
         point->marker_size(options.marker_size);
         point->marker_face(options.filled);
-        if (style.color)
+        if (color)
         {
             // Apply the particle's color to both the marker outline and the fill.
-            point->marker_color(*style.color);
-            point->marker_face_color(*style.color);
+            point->marker_color(*color);
+            point->marker_face_color(*color);
         }
         if (three_dimensional)
         {
@@ -138,13 +140,13 @@ void Physix::Plot::positions(const std::vector<double>& x, const std::vector<dou
         {
             // Reserve separate Gnuplot label IDs for the visible text and the tooltip.
             const std::size_t id = 2 * index + 1;
-            point->annotations = annotation(id, style.label, position, three_dimensional,
+            point->annotations = annotation(id, label, position, three_dimensional,
                     "offset char 1,1 front noenhanced");
-            point->annotations += annotation(id + 1, style.tooltip, position, three_dimensional,
+            point->annotations += annotation(id + 1, tooltip, position, three_dimensional,
                     "hypertext point pt 7 ps 1 lc rgb \"0xff000000\" front");
         }
         // Use the visible label when the particle has no separate legend label.
-        point->display_name(detail::plot_text(style.legend_label.empty() ? style.label : style.legend_label));
+        point->display_name(detail::plot_text(legend_label.empty() ? label : legend_label));
         axes->emplace_object(point);
     }
 

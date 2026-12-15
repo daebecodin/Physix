@@ -13,12 +13,13 @@ namespace math
         return x * x + y * y + z * z;
     }
 
-    inline std::array<double, 3> cross_product(const std::array<double, 3>& a,
-                                               const std::array<double, 3>& b)
+    inline std::array<double, 3> cross_product(const std::array<double, 3>& a, const std::array<double, 3>& b)
     {
-        return {a[1] * b[2] - a[2] * b[1],
-                a[2] * b[0] - a[0] * b[2],
-                a[0] * b[1] - a[1] * b[0]};
+        const auto& [ax, ay, az] = a;
+        const auto& [bx, by, bz] = b;
+        return {ay * bz - az * by,
+                az * bx - ax * bz,
+                ax * by - ay * bx};
     }
 
     inline void sort_samples(std::span<double> samples)

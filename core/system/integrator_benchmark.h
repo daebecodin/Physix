@@ -122,30 +122,31 @@ inline std::vector<IntegratorBenchmarkResult> benchmark_integrators(
         BenchmarkUntil until,
         std::size_t trials = 5)
 {
+    const auto [initial_dt, end_time] = until;
     if (schemes.empty() || trials == 0 ||
-        !std::isfinite(until.initial_dt) || until.initial_dt <= 0.0 ||
-        !std::isfinite(until.end_time) || until.end_time <= initial_system.time())
+        !std::isfinite(initial_dt) || initial_dt <= 0.0 ||
+        !std::isfinite(end_time) || end_time <= initial_system.time())
     {
         throw std::invalid_argument("Benchmark needs schemes, trials, a positive initial timestep, and a later end time.");
     }
 
-    return integrator_benchmark_detail::measure_runs(initial_system, schemes, until.initial_dt, trials,
-        [until](System<double>& system, const math::Integrator& integrator)
+    return integrator_benchmark_detail::measure_runs(initial_system, schemes, initial_dt, trials,
+        [initial_dt, end_time](System<double>& system, const math::Integrator& integrator)
         {
-            double dt = until.initial_dt;
-            while (system.time() < until.end_time)
+            double dt = initial_dt;
+            while (system.time() < end_time)
             {
                 if (!std::isfinite(dt) || dt <= 0.0)
                     throw std::runtime_error("Integrator proposed an invalid timestep.");
 
                 const double time = system.time();
-                double proposal = std::min(dt, until.end_time - time);
+                double proposal = std::min(dt, end_time - time);
                 // The remaining duration can round up before it is added to the clock.
-                if (time + proposal > until.end_time)
+                if (time + proposal > end_time)
                     proposal = std::nextafter(proposal, 0.0);
 
                 dt = system.step(proposal, integrator).dt_next;
-                if (system.time() <= time || system.time() > until.end_time)
+                if (system.time() <= time || system.time() > end_time)
                     throw std::runtime_error("Integrator advanced outside the requested time interval.");
             }
         });

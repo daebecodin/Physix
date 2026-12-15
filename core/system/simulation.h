@@ -58,13 +58,9 @@ struct RecordParams
  */
 inline PositionHistory record_position(const RecordParams& params)
 {
-    auto system = params.system;
-    const auto& integrator = params.integrator;
-    double dt = params.dt;
-    std::size_t steps = params.steps;
-    std::size_t save_every = params.save_every;
-    auto orbit = params.orbit;
-    const auto end_time = params.end_time;
+    const auto [name, initial_system, integrator, initial_dt, steps, save_every, orbit, end_time] = params;
+    auto system = initial_system;
+    double dt = initial_dt;
 
     if (save_every == 0)
     {

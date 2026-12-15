@@ -274,12 +274,13 @@ template <class Real>
 inline Physix::Plot::PositionSnapshot System<Real>::snapshotPositions() const
 {
     Physix::Plot::PositionSnapshot snapshot;
+    auto& [saved_x, saved_y, saved_z] = snapshot;
     const auto snap_x = x();
-    snapshot.x.assign(snap_x.begin(), snap_x.end());
+    saved_x.assign(snap_x.begin(), snap_x.end());
     const auto snap_y = y();
-    snapshot.y.assign(snap_y.begin(), snap_y.end());
+    saved_y.assign(snap_y.begin(), snap_y.end());
     const auto snap_z = z();
-    snapshot.z.assign(snap_z.begin(), snap_z.end());
+    saved_z.assign(snap_z.begin(), snap_z.end());
 
     return snapshot;
 

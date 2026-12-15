@@ -98,19 +98,21 @@ int main()
     const auto system_x = system.x();
     const auto system_y = system.y();
     const auto system_z = system.z();
-    assert(system_x[0] == p1.position[0]);
-    assert(system_x[1] == p2.position[0]);
-    assert(system_y[0] == p1.position[1]);
-    assert(system_y[1] == p2.position[1]);
-    assert(system_z[0] == p1.position[2]);
-    assert(system_z[1] == p2.position[2]);
+    const auto& [p1_x, p1_y, p1_z] = p1.position;
+    const auto& [p2_x, p2_y, p2_z] = p2.position;
+    assert(system_x[0] == p1_x);
+    assert(system_x[1] == p2_x);
+    assert(system_y[0] == p1_y);
+    assert(system_y[1] == p2_y);
+    assert(system_z[0] == p1_z);
+    assert(system_z[1] == p2_z);
     cout << "PASSED\n";
 
     cout << "\nsnapshot test\n";
-    const auto saved = system.snapshotPositions();
-    assert(saved.x.size() == 2);
-    assert(saved.y.size() == 2);
-    assert(saved.z.size() == 2);
+    const auto [saved_x, saved_y, saved_z] = system.snapshotPositions();
+    assert(saved_x.size() == 2);
+    assert(saved_y.size() == 2);
+    assert(saved_z.size() == 2);
 
     ParticleInitialConditions p3 =
     {
@@ -122,28 +124,29 @@ int main()
     };
     system.add(p3);
     assert(system.size() == 3);
-    assert(saved.x.size() == 2);
-    assert(saved.y.size() == 2);
-    assert(saved.z.size() == 2);
+    assert(saved_x.size() == 2);
+    assert(saved_y.size() == 2);
+    assert(saved_z.size() == 2);
 
-    assert(saved.x[0] == p1.position[0]);
-    assert(saved.x[1] == p2.position[0]);
-    assert(saved.y[0] == p1.position[1]);
-    assert(saved.y[1] == p2.position[1]);
-    assert(saved.z[0] == p1.position[2]);
-    assert(saved.z[1] == p2.position[2]);
+    assert(saved_x[0] == p1_x);
+    assert(saved_x[1] == p2_x);
+    assert(saved_y[0] == p1_y);
+    assert(saved_y[1] == p2_y);
+    assert(saved_z[0] == p1_z);
+    assert(saved_z[1] == p2_z);
 
+    const auto& [p3_x, p3_y, p3_z] = p3.position;
     const auto live_x = system.x();
     assert(live_x.size() == 3);
-    assert(live_x[2] == p3.position[0]);
+    assert(live_x[2] == p3_x);
 
     const auto live_y = system.y();
     assert(live_y.size() == 3);
-    assert(live_y[2] == p3.position[1]);
+    assert(live_y[2] == p3_y);
 
     const auto live_z = system.z();
     assert(live_z.size() == 3);
-    assert(live_z[2] == p3.position[2]);
+    assert(live_z[2] == p3_z);
 
     cout << "PASSED\n";
 
@@ -153,30 +156,31 @@ int main()
     assert(sun_earth.vx().size() == sun_earth.size());
     assert(sun_earth.vy().size() == sun_earth.size());
     assert(sun_earth.vz().size() == sun_earth.size());
-    assert(sun_earth.vx()[1] == Physix::InitialConditions::Earth.velocity[0]);
-    assert(sun_earth.vy()[1] == Physix::InitialConditions::Earth.velocity[1]);
-    assert(sun_earth.vz()[1] == Physix::InitialConditions::Earth.velocity[2]);
+    const auto& [earth_vx, earth_vy, earth_vz] = Physix::InitialConditions::Earth.velocity;
+    assert(sun_earth.vx()[1] == earth_vx);
+    assert(sun_earth.vy()[1] == earth_vy);
+    assert(sun_earth.vz()[1] == earth_vz);
     sun_earth.step(0.1, math::RK4Integrator{});
     assert(sun_earth.size() == 2);
-    assert(sun_earth.vx()[1] != Physix::InitialConditions::Earth.velocity[0]);
+    assert(sun_earth.vx()[1] != earth_vx);
     cout << "PASSED\n";
 
     cout << "\nSolar System preset test\n";
     auto solar_system = System<double>::build_preset(Preset::SolarSystem);
-    const auto initial_positions = solar_system.snapshotPositions();
-    assert(initial_positions.x.size() == 9);
-    assert(initial_positions.y.size() == 9);
-    assert(initial_positions.z.size() == 9);
+    const auto [initial_x, initial_y, initial_z] = solar_system.snapshotPositions();
+    assert(initial_x.size() == 9);
+    assert(initial_y.size() == 9);
+    assert(initial_z.size() == 9);
 
     solar_system.step(0.1, math::RK4Integrator{});
     assert(solar_system.time() == 0.1);
-    const auto updated_positions = solar_system.snapshotPositions();
-    for (std::size_t i = 0; i < initial_positions.x.size(); ++i)
+    const auto [updated_x, updated_y, updated_z] = solar_system.snapshotPositions();
+    for (std::size_t i = 0; i < initial_x.size(); ++i)
     {
-        assert(std::isfinite(updated_positions.x[i]));
-        assert(std::isfinite(updated_positions.y[i]));
-        assert(std::isfinite(updated_positions.z[i]));
-        assert(updated_positions.x[i] != initial_positions.x[i]);
+        assert(std::isfinite(updated_x[i]));
+        assert(std::isfinite(updated_y[i]));
+        assert(std::isfinite(updated_z[i]));
+        assert(updated_x[i] != initial_x[i]);
     }
     cout << "PASSED\n";
 
@@ -214,10 +218,10 @@ int main()
         assert(adaptive_history.times[i] > adaptive_history.times[i - 1]);
 
     auto direct_orbit = orbit_start;
-    const auto first_adaptive_step = direct_orbit.step(end_time, dopri);
-    assert(first_adaptive_step.dt_used < end_time);
-    assert(adaptive_history.times[1] == first_adaptive_step.dt_used);
-    direct_orbit.step(first_adaptive_step.dt_next, dopri);
+    const auto [dt_used, dt_next] = direct_orbit.step(end_time, dopri);
+    assert(dt_used < end_time);
+    assert(adaptive_history.times[1] == dt_used);
+    direct_orbit.step(dt_next, dopri);
     assert(adaptive_history.times[2] == direct_orbit.time());
 
     adaptive_params.save_every = adaptive_history.times.size();

@@ -37,20 +37,19 @@ namespace
             throw std::invalid_argument("Provide at least one integrator benchmark result.");
 
         PerformanceCurves curves;
-        for (const auto& timing : timings)
+        for (const auto& [name, milliseconds, error, dt] : timings)
         {
-            const double error = timing.final_relative_energy_error;
             if (!std::isfinite(error) || error <= 0.0 ||
-                !std::isfinite(timing.milliseconds) || timing.milliseconds <= 0.0 ||
-                !std::isfinite(timing.dt) || timing.dt <= 0.0)
+                !std::isfinite(milliseconds) || milliseconds <= 0.0 ||
+                !std::isfinite(dt) || dt <= 0.0)
             {
                 throw std::invalid_argument(
-                    "Integrator performance requires positive, finite energy errors, runtimes, and timesteps.");
+                        "Integrator performance requires positive, finite energy errors, runtimes, and timesteps.");
             }
 
             // Transform before Matplot++ serializes the data so tiny errors retain their precision.
             // Subtracting three from log10(milliseconds) converts the runtime to log10(seconds).
-            curves[timing.name].push_back({std::log10(error), std::log10(timing.milliseconds) - 3.0});
+            curves[name].push_back({std::log10(error), std::log10(milliseconds) - 3.0});
         }
 
         return curves;
@@ -65,12 +64,13 @@ namespace
         std::ranges::sort(points, {}, &PerformancePoint::log_energy_error);
         std::vector<double> energy_errors;
         std::vector<double> runtimes;
+
         energy_errors.reserve(points.size());
         runtimes.reserve(points.size());
-        for (const auto& point : points)
+        for (const auto& [log_energy_error, log_runtime_seconds] : points)
         {
-            energy_errors.push_back(point.log_energy_error);
-            runtimes.push_back(point.log_runtime_seconds);
+            energy_errors.push_back(log_energy_error);
+            runtimes.push_back(log_runtime_seconds);
         }
 
         const auto curve = axes->plot(energy_errors, runtimes, style);
@@ -89,8 +89,10 @@ namespace Physix::Plot
         check_samples(history, history.angular_momenta.size());
         std::vector<double> magnitudes;
         magnitudes.reserve(history.angular_momenta.size());
-        for (const auto& momentum : history.angular_momenta)
-            magnitudes.push_back(std::hypot(momentum[0], momentum[1], momentum[2]));
+        for (const auto& [mx, my, mz]: history.angular_momenta)
+        {
+            magnitudes.push_back(std::hypot(mx, my, mz));
+        }
 
         const auto figure = detail::make_figure();
         const auto axes = matplot::gca();
@@ -110,33 +112,40 @@ namespace Physix::Plot
         for (const auto& run : runs)
         {
             check_samples(run.history, run.history.angular_momenta.size());
+
             const auto& initial = run.history.angular_momenta.front();
-            const double magnitude = std::hypot(initial[0], initial[1], initial[2]);
+            const auto& [ix, iy, iz] = initial;
+
+            const double magnitude = std::hypot(ix, iy, iz);
             if (!std::isfinite(magnitude) || magnitude == 0.0)
+            {
                 throw std::invalid_argument("Initial angular momentum must be finite and nonzero.");
+            }
         }
 
         const auto figure = detail::make_figure();
         const auto axes = matplot::gca();
         axes->hold(true);
-        for (const auto& run : runs)
+        for (const auto& [history, integrator, dt] : runs)
         {
-            const auto& momenta = run.history.angular_momenta;
+            const auto& momenta = history.angular_momenta;
             const auto& initial = momenta.front();
-            const double baseline = std::hypot(initial[0], initial[1], initial[2]);
+            const auto& [ix, iy, iz] = initial;
+            const double baseline = std::hypot(ix, iy, iz);
+
             std::vector<double> errors;
             errors.reserve(momenta.size());
-            for (const auto& momentum : momenta)
+            for (const auto& [mx, my, mz] : momenta)
             {
-                const double drift = std::hypot(momentum[0] - initial[0], momentum[1] - initial[1],
-                                                momentum[2] - initial[2]) / baseline;
+                const double drift = std::hypot(mx - ix, my - iy,mz - iz) / baseline;
+
                 // Transform before plotting so Matplot++'s text output preserves tiny errors.
                 errors.push_back(std::log10(std::max(drift, std::numeric_limits<double>::epsilon())));
             }
 
             std::ostringstream label;
-            label << run.integrator << " (dt = " << run.dt << ')';
-            axes->plot(run.history.times, errors)->display_name(detail::plot_text(label.str()));
+            label << integrator << " (dt = " << dt << ')';
+            axes->plot(history.times, errors)->display_name(detail::plot_text(label.str()));
         }
 
         matplot::legend(axes, true);
@@ -179,24 +188,29 @@ namespace Physix::Plot
     void eccentricity_evolution(const PositionHistory& history, bool wait)
     {
         check_samples(history, history.orbits.size());
-        const auto initial_period = history.orbits.front().period;
+
+        const auto& [initial_eccentricity, initial_period] = history.orbits.front();
         if (!initial_period || !std::isfinite(*initial_period) || *initial_period <= 0.0)
+        {
             throw std::invalid_argument("The selected pair needs a finite initial orbital period.");
+        }
 
         std::vector<double> elapsed_orbits;
-        const double initial_eccentricity = history.orbits.front().eccentricity;
         std::vector<double> eccentricity_changes;
         std::vector<double> period_changes;
+
         elapsed_orbits.reserve(history.times.size());
         eccentricity_changes.reserve(history.times.size());
         period_changes.reserve(history.times.size());
+
         for (std::size_t i = 0; i < history.times.size(); ++i)
         {
+            const auto& [eccentricity, sample_period] = history.orbits[i];
+
             elapsed_orbits.push_back((history.times[i] - history.times.front()) / *initial_period);
-            // Scale small changes before handing them to the plotting backend.
-            eccentricity_changes.push_back(1e6 * (history.orbits[i].eccentricity - initial_eccentricity));
-            const double period = history.orbits[i].period.value_or(std::numeric_limits<double>::quiet_NaN());
-            // A missing period leaves a gap for an unbound state.
+            eccentricity_changes.push_back(1e6 * (eccentricity - initial_eccentricity));
+
+            const double period = sample_period.value_or(std::numeric_limits<double>::quiet_NaN());
             period_changes.push_back(1e6 * (period / *initial_period - 1.0));
         }
 

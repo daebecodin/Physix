@@ -161,8 +161,9 @@ namespace math
         EmbeddedRKIntegrator(const Tableau<Stages>& tableau, EmbeddedRKTolerances tolerances)
             : tableau_(tableau), tolerances_(tolerances)
         {
-            if (!std::isfinite(tolerances_.atol) || tolerances_.atol <= 0.0 ||
-                !std::isfinite(tolerances_.rtol) || tolerances_.rtol < 0.0)
+            const auto& [atol, rtol] = tolerances_;
+            if (!std::isfinite(atol) || atol <= 0.0 ||
+                !std::isfinite(rtol) || rtol < 0.0)
             {
                 throw std::invalid_argument("Embedded RK needs finite atol > 0 and rtol >= 0.");
             }
@@ -332,11 +333,12 @@ namespace math
         double scaled_error(std::span<const double> state, std::span<const double> high,
                             std::span<const double> low) const
         {
+            const auto& [atol, rtol] = tolerances_;
             double error = 0.0;
             for (std::size_t i = 0; i < state.size(); ++i)
             {
                 const double magnitude = std::max(std::abs(state[i]), std::abs(high[i]));
-                const double scale = tolerances_.atol + tolerances_.rtol * magnitude;
+                const double scale = atol + rtol * magnitude;
                 const double component_error = std::abs(high[i] - low[i]) / scale;
                 if (!std::isfinite(scale) || !std::isfinite(component_error))
                     throw std::runtime_error("Embedded RK produced a nonfinite error estimate.");

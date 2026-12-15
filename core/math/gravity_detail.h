@@ -31,10 +31,13 @@ namespace math
     {
         if (masses.size() != count || state.size() / 6 != count || state.size() % 6 != 0 ||
             derivatives.size() != state.size())
+        {
             throw std::invalid_argument("Invalid N-body buffer sizes.");
+        }
 
         const auto velocity = state.subspan(3 * count);
         std::copy(velocity.begin(), velocity.end(), derivatives.begin());
+
         return derivatives.subspan(3 * count);
     }
 
@@ -48,7 +51,9 @@ namespace math
     Real checkedSofteningSquared(Real softening)
     {
         if (!std::isfinite(softening) || softening < Real{})
+        {
             throw std::invalid_argument("Invalid gravity softening.");
+        }
         return softening * softening;
     }
 
@@ -63,14 +68,21 @@ namespace math
                                               const std::array<Real, 3>& source,
                                               Real strength, Real softeningSquared)
     {
-        const Real dx = source[0] - target[0];
-        const Real dy = source[1] - target[1];
-        const Real dz = source[2] - target[2];
+        const auto& [tx, ty, tz] = target;
+        const auto& [sx, sy, sz] = source;
+
+        const Real dx = sx - tx;
+        const Real dy = sy - ty;
+        const Real dz = sz - tz;
+
         const Real distanceSquared = squaredMagnitude(dx, dy, dz) + softeningSquared;
         if (distanceSquared == Real{})
+        {
             throw std::invalid_argument("Bodies must have non-zero separations");
+        }
 
         const Real magnitude = inverseSquareAcceleration(strength, distanceSquared);
+
         return scaledDirection(magnitude, dx, dy, dz, std::sqrt(distanceSquared));
     }
 
@@ -86,16 +98,21 @@ namespace math
             for (std::size_t j = 0; j < count; ++j)
             {
                 if (i == j)
+                {
                     continue;
+                }
 
                 const Real sourceMass = massAt(j);
                 if (masslessSources == MasslessSources::Skip && sourceMass == Real{})
+                {
                     continue;
+                }
 
-                const auto contribution =
-                    pointMassAcceleration(target, positionAt(j), G * sourceMass, softeningSquared);
+                const auto contribution = pointMassAcceleration(target, positionAt(j), G * sourceMass, softeningSquared);
                 for (std::size_t axis = 0; axis < acceleration.size(); ++axis)
+                {
                     acceleration[axis] += contribution[axis];
+                }
             }
             store(i, acceleration);
         }

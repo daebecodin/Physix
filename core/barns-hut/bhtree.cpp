@@ -241,7 +241,8 @@ namespace math
                     continue;
 
                 auto child = buildNode(cube.child(octant), octants[octant], depth + 1);
-                node->distribution.add(child->distribution.mass, child->distribution.center);
+                const auto& [mass, center] = child->distribution;
+                node->distribution.add(mass, center);
                 node->children[octant] = std::move(child);
             }
             return node;
@@ -249,9 +250,11 @@ namespace math
 
         bool BarnesHutTree::canApproximate(const Node& node, const Position& target) const
         {
-            const auto& center = node.distribution.center;
+            const auto& [cx, cy, cz] = node.distribution.center;
+            const auto& [tx, ty, tz] = target;
+
             const double distance = std::sqrt(squaredMagnitude(
-                center[0] - target[0], center[1] - target[1], center[2] - target[2]));
+                cx - tx, cy - ty, cz - tz));
             return distance > 0.0 && node.cube.halfWidth / distance < openingAngle_ / 2.0;
         }
 
@@ -280,7 +283,8 @@ namespace math
 
             if (location == TargetLocation::Outside && canApproximate(node, target))
             {
-                addAcceleration(target, node.distribution.center, node.distribution.mass, acceleration);
+                const auto& [mass, center] = node.distribution;
+                addAcceleration(target, center, mass, acceleration);
                 return;
             }
 

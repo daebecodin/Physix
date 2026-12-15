@@ -33,9 +33,9 @@ Done! Runtime: 1.1 seconds, Solution size: 2000
 - [ ] Expose gravitational softening as a length in the system's distance
   units. Default to zero and use the chosen value in both the force calculation
   and the matching potential energy used by conservation diagnostics.
-- [ ] Add a 3D Barnes–Hut gravity backend with a configurable opening angle.
-  Compare its acceleration error and runtime against direct pairwise gravity
-  for the same initial conditions.
+- [ ] Benchmark 3D Barnes–Hut against direct pairwise gravity using identical
+  initial conditions. Measure acceleration error and runtime across opening
+  angles.
 
 #### WebAssembly
 

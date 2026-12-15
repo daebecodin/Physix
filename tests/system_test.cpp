@@ -7,8 +7,10 @@
 #include <cassert>
 #include <cmath>
 
+#include "integrators/rk4-embedded.h"
 #include "integrators/rk4.h"
 #include "particle.h"
+#include "simulation.h"
 #include "system.h"
 
 using namespace std;
@@ -141,6 +143,67 @@ int main()
         assert(std::isfinite(updated_positions.z[i]));
         assert(updated_positions.x[i] != initial_positions.x[i]);
     }
+    cout << "PASSED\n";
+
+    cout << "\nFixed-step recording cadence test\n";
+    const auto orbit_start = System<double>::build_preset(Preset::SunEarth);
+    const math::RK4Integrator rk4;
+    const auto fixed_history = record_position({
+        .name = "RK4",
+        .system = orbit_start,
+        .integrator = rk4,
+        .dt = 0.25,
+        .steps = 3,
+        .save_every = 2,
+    });
+    assert(fixed_history.times.size() == 2);
+    assert(fixed_history.times.front() == 0.0 && fixed_history.times.back() == 0.5);
+    cout << "PASSED\n";
+
+    cout << "\nAdaptive recording to an end time test\n";
+    const math::EmbeddedRKIntegrator<7> dopri{math::tab_DOPRI54, {1e-12, 1e-12}};
+    constexpr double end_time = 20.0;
+    RecordParams adaptive_params{
+        .name = dopri.name(),
+        .system = orbit_start,
+        .integrator = dopri,
+        .dt = 50.0,
+        .steps = 1,
+        .save_every = 1,
+        .end_time = end_time,
+    };
+    const auto adaptive_history = record_position(adaptive_params);
+    assert(adaptive_history.times.size() > 3);
+    assert(adaptive_history.times.front() == 0.0 && adaptive_history.times.back() == end_time);
+    for (std::size_t i = 1; i < adaptive_history.times.size(); ++i)
+        assert(adaptive_history.times[i] > adaptive_history.times[i - 1]);
+
+    auto direct_orbit = orbit_start;
+    const auto first_adaptive_step = direct_orbit.step(end_time, dopri);
+    assert(first_adaptive_step.dt_used < end_time);
+    assert(adaptive_history.times[1] == first_adaptive_step.dt_used);
+    direct_orbit.step(first_adaptive_step.dt_next, dopri);
+    assert(adaptive_history.times[2] == direct_orbit.time());
+
+    adaptive_params.save_every = adaptive_history.times.size();
+    const auto sparse_history = record_position(adaptive_params);
+    assert(sparse_history.times.size() == 2 && sparse_history.times.back() == end_time);
+    assert(orbit_start.time() == 0.0);
+    cout << "PASSED\n";
+
+    cout << "\nEnd-time rounding test\n";
+    auto rounding_start = orbit_start;
+    rounding_start.step(0.03, rk4);
+    const auto rounding_history = record_position({
+        .name = "RK4",
+        .system = rounding_start,
+        .integrator = rk4,
+        .dt = 0.5,
+        .save_every = 1,
+        .end_time = 0.29,
+    });
+    assert(rounding_history.times.front() == 0.03);
+    assert(rounding_history.times.back() == 0.29);
     cout << "PASSED\n";
 
     return 0;

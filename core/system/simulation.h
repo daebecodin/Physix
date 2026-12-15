@@ -7,7 +7,9 @@
 #include "system.h"
 #include "orbit/types.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
@@ -28,10 +30,11 @@ struct PositionHistory
  * @brief Parameter container for `record_position`
  * @param system Initial system state to copy and advance.
  * @param integrator Algorithm used to advance each step.
- * @param dt Duration of one simulation step.
- * @param steps Total number of integration steps to take.
+ * @param dt Initial timestep to propose.
+ * @param steps Number of accepted steps to take when no end time is set.
  * @param save_every Number of completed steps between saved samples.
- * @param orbit Body slots to sample for eccentricity and period, if selected. 
+ * @param orbit Body slots to sample for eccentricity and period, if selected.
+ * @param end_time Absolute simulation time to reach, if selected.
  **/
 struct RecordParams
 {
@@ -39,16 +42,19 @@ struct RecordParams
     const System<double>& system;
     const math::Integrator& integrator;
     double dt;
-    std::size_t steps;
+    std::size_t steps = 0;
     std::size_t save_every;
     std::optional<orbit::OrbitPair> orbit = std::nullopt;
+    std::optional<double> end_time = std::nullopt;
 
 };
 
 /**
  * @brief Advances a copy of the system and records its positions at regular step intervals.
- * @return The starting sample and the samples saved at the requested interval.
- * @throws std::invalid_argument If save_every is zero.
+ * @return The starting sample, samples at the requested step cadence, and
+ *         the final sample when an end time is specified.
+ * @throws std::invalid_argument If save_every is zero, the end time is invalid,
+ *         or stepping toward an end time requires an invalid timestep.
  */
 inline PositionHistory record_position(const RecordParams& params)
 {
@@ -58,12 +64,15 @@ inline PositionHistory record_position(const RecordParams& params)
     std::size_t steps = params.steps;
     std::size_t save_every = params.save_every;
     auto orbit = params.orbit;
+    const auto end_time = params.end_time;
 
     if (save_every == 0)
     {
         // A zero interval would make the remainder check invalid.
-        throw std::invalid_argument("save onterval must be greater than 0");
+        throw std::invalid_argument("Save interval must be greater than 0.");
     }
+    if (end_time && (!std::isfinite(*end_time) || *end_time < system.time()))
+        throw std::invalid_argument("End time must be finite and at or after the current system time.");
 
     PositionHistory history;
     // Save all measurements together so they share the same sample index.
@@ -79,12 +88,24 @@ inline PositionHistory record_position(const RecordParams& params)
 
     save_sample();
 
-    for (std::size_t step = 0; step < steps; ++step)
+    for (std::size_t step = 0; end_time ? system.time() < *end_time : step < steps; ++step)
     {
-        system.step(dt, integrator);
+        double proposal = dt;
+        if (end_time)
+        {
+            if (!std::isfinite(dt) || dt <= 0.0)
+                throw std::invalid_argument("Recording to an end time requires a finite positive timestep.");
 
-        // step starts at zero. Adding one counts the steps already taken.
-        if ((step + 1) % save_every == 0)
+            const double time = system.time();
+            proposal = std::min(dt, *end_time - time);
+            // The remaining duration can round up before it is added to the clock.
+            if (time + proposal > *end_time)
+                proposal = std::nextafter(proposal, 0.0);
+        }
+
+        dt = system.step(proposal, integrator).dt_next;
+
+        if ((step + 1) % save_every == 0 || (end_time && system.time() == *end_time))
             save_sample();
     }
 

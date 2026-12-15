@@ -9,6 +9,7 @@
 #include <span>
 #include <stdexcept>
 #include <vector>
+#include "gravity_solver.h"
 #include "plot/position_plot.h"
 #include "solar_system_bodies.h"
 #include "math/energy.h"
@@ -17,7 +18,6 @@
 #include "orbit/types.h"
 #include <particle.h>
 #include "integrators/integrator.h"
-#include "math/ode.h"
 
 /*
  * 
@@ -67,6 +67,23 @@ class System
          * @throws std::invalid_argument If gravity is negative or nonfinite.
          */
         void set_gravity(Real gravity);
+
+        /**
+         * @brief Selects the gravity solver used by subsequent steps.
+         * @param solver Solver to use. A new system defaults to direct gravity.
+         */
+        void set_gravity_solver(GravitySolver solver);
+
+        /** @brief Returns the solver selected for subsequent steps. */
+        GravitySolver gravity_solver() const;
+
+        /**
+         * @brief Sets the Barnes–Hut threshold for accepting distant cells.
+         * @param opening_angle Finite, nonnegative cell width to distance ratio.
+         * The default is 0.5. Zero evaluates individual sources.
+         * @throws std::invalid_argument If the threshold is negative or nonfinite.
+         */
+        void set_barnes_hut_opening_angle(double opening_angle);
 
         /**
          * @brief Reads the current simulation time.
@@ -145,6 +162,8 @@ class System
         Real G_; // gravity constant
         Real C_; // light speed constant
         Real t_; // system time
+        GravitySolver gravity_solver_ = GravitySolver::Direct;
+        double barnes_hut_opening_angle_ = 0.5;
 
         ParticleBatch particles;
 
@@ -174,6 +193,27 @@ inline void System<Real>::set_gravity(Real gravity)
     if (!std::isfinite(gravity) || gravity < 0)
         throw std::invalid_argument("Invalid gravity");
     G_ = gravity;
+}
+
+template <class Real>
+inline void System<Real>::set_gravity_solver(GravitySolver solver)
+{
+    gravity_solver_ = solver;
+}
+
+template <class Real>
+inline GravitySolver System<Real>::gravity_solver() const
+{
+    return gravity_solver_;
+}
+
+template <class Real>
+inline void System<Real>::set_barnes_hut_opening_angle(double opening_angle)
+{
+    if (!std::isfinite(opening_angle) || opening_angle < 0.0)
+        throw std::invalid_argument("Barnes–Hut opening angle must be finite and nonnegative.");
+
+    barnes_hut_opening_angle_ = opening_angle;
 }
 
 template <class Real>
@@ -348,22 +388,11 @@ inline math::StepResult System<Real>::step_batch(Real dt, const math::Integrator
 
     }
 
-    /*
-     * When an integrator calls evaluate, it supplied the position and velocity vectors
-     * One call fills derivatives for all bodies
-     *
-     * this Pointer to current system to use G_ and particle.masses()
-     * count Copy of body count in a system
-     *
-     * @param current_state The position and velocity data at an instant
-     * @param derivatives Output buffer of for evaluated derivatives
-     */
-    const auto evaluate = [this, count](std::span<const double> current_state, std::span<double> derivatives)
+    // Evaluate gravity using the trial positions supplied at each integrator stage.
+    const auto evaluate = [this](std::span<const double> current_state, std::span<double> derivatives)
     {
-        /*
-         * The ODE solver find the mutual gravitational acceleration 
-         */
-        math::ode_n_body_first_order<double>(current_state, count, G_, particles.masses(), derivatives);
+        math::evaluate_gravity_derivatives(gravity_solver_, current_state, particles.masses(),
+                                          G_, derivatives, barnes_hut_opening_angle_);
     };
 
     // integrate each particle

@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cmath>
 
+#include "integrators/euler.h"
 #include "integrators/rk4-embedded.h"
 #include "integrators/rk4.h"
 #include "particle.h"
@@ -14,6 +15,36 @@
 #include "system.h"
 
 using namespace std;
+
+/** @brief Checks that System dispatches gravity and applies the opening angle. */
+static void test_gravity_solver_selection()
+{
+    System<double> direct(1.0, 0.0);
+    for (int x = -4; x <= 4; ++x)
+        direct.add({"Source", 1.0, 0.0, {static_cast<double>(x), 0.0, 0.0}, {}});
+
+    constexpr double tracer_x = 80.0;
+    direct.add({"Tracer", 0.0, 0.0, {tracer_x, 0.0, 0.0}, {}});
+    assert(direct.gravity_solver() == GravitySolver::Direct);
+
+    auto tree = direct;
+    tree.set_gravity_solver(GravitySolver::BarnesHut);
+    assert(tree.gravity_solver() == GravitySolver::BarnesHut);
+
+    auto exact_tree = tree;
+    exact_tree.set_barnes_hut_opening_angle(0.0);
+
+    const math::EulerIntegrator euler;
+    direct.step(1.0, euler);
+    tree.step(1.0, euler);
+    exact_tree.step(1.0, euler);
+
+    // The default angle accepts the whole root cell for this distant tracer.
+    constexpr double root_acceleration = -9.0 / (tracer_x * tracer_x);
+    assert(std::abs(tree.vx().back() - root_acceleration) < 1e-14);
+    assert(std::abs(tree.vx().back() - direct.vx().back()) > 1e-8);
+    assert(std::abs(exact_tree.vx().back() - direct.vx().back()) < 1e-14);
+}
 
 /**
  * @brief Checks particle insertion, position snapshots, and the Solar System preset.
@@ -40,6 +71,10 @@ int main()
     };
 
     cout << "\nSystem Tests\n";
+
+    cout << "gravity solver selection test\n";
+    test_gravity_solver_selection();
+    cout << "PASSED\n";
 
     cout << "create test\n";
     System<double> system(1.0, 0.0);

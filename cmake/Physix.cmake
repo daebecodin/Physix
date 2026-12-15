@@ -35,6 +35,7 @@ endif()
 
 if(NOT TARGET physix)
     add_library(physix STATIC
+        "${PHYSIX_ROOT}/core/barns-hut/bhtree.cpp"
         "${PHYSIX_ROOT}/core/math/energy.cpp"
         "${PHYSIX_ROOT}/core/math/gravity.cpp"
         "${PHYSIX_ROOT}/core/math/integration.cpp"
@@ -43,10 +44,12 @@ if(NOT TARGET physix)
         "${PHYSIX_ROOT}/core/math/orbital.cpp"
         "${PHYSIX_ROOT}/core/math/projectile.cpp"
         "${PHYSIX_ROOT}/core/particle/particle.cpp"
+        "${PHYSIX_ROOT}/core/system/gravity_solver.cpp"
     )
 
     target_include_directories(physix PUBLIC
         "${PHYSIX_ROOT}/core"
+        "${PHYSIX_ROOT}/core/barns-hut"
         "${PHYSIX_ROOT}/core/particle"
         "${PHYSIX_ROOT}/core/system"
     )

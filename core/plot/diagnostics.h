@@ -23,7 +23,7 @@ namespace Physix::Plot
 
     /**
      * @brief Plots median integration runtime in seconds against final relative energy error on log scales.
-     * @param timings Benchmark results grouped into curves by name and ordered by timestep.
+     * @param timings Benchmark results grouped into curves by name and ordered by measured error.
      * @param wait Whether to wait for the figure to close.
      * @throws std::invalid_argument If the results are empty or contain nonpositive or nonfinite values.
      */

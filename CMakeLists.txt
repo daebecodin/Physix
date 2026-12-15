@@ -25,4 +25,6 @@ target_link_libraries(physix PRIVATE Matplot++::matplot)
 
 physix_add_executable(initial_positions_2D SOURCES demos/initial_positions_2D.cpp)
 physix_add_executable(initial_positions_3D SOURCES demos/initial_positions_3D.cpp)
-physix_add_executable(orbit_diagnostics SOURCES demos/orbit_diagnostics.cpp)
+physix_add_executable(fixed_step_comparison SOURCES demos/fixed_step_comparison.cpp)
+physix_add_executable(integrator_comparison SOURCES demos/integrator_comparison.cpp)
+physix_add_executable(adaptive_integrator_comparison SOURCES demos/adaptive_integrator_comparison.cpp)

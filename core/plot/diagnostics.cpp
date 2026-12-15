@@ -19,7 +19,6 @@ namespace
 {
     struct PerformancePoint
     {
-        double dt;
         double log_energy_error;
         double log_runtime_seconds;
     };
@@ -51,7 +50,7 @@ namespace
 
             // Transform before Matplot++ serializes the data so tiny errors retain their precision.
             // Subtracting three from log10(milliseconds) converts the runtime to log10(seconds).
-            curves[timing.name].push_back({timing.dt, std::log10(error), std::log10(timing.milliseconds) - 3.0});
+            curves[timing.name].push_back({std::log10(error), std::log10(timing.milliseconds) - 3.0});
         }
 
         return curves;
@@ -63,7 +62,7 @@ namespace
             std::vector<PerformancePoint>& points,
             std::string_view style)
     {
-        std::ranges::sort(points, {}, &PerformancePoint::dt);
+        std::ranges::sort(points, {}, &PerformancePoint::log_energy_error);
         std::vector<double> energy_errors;
         std::vector<double> runtimes;
         energy_errors.reserve(points.size());

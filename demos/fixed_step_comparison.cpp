@@ -10,7 +10,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <functional>
 #include <vector>
 
 int main()
@@ -21,9 +20,9 @@ int main()
     const math::LeapfrogIntegrator leapfrog;
     const math::RK4Integrator rk4;
 
-    const std::array<std::reference_wrapper<const math::Integrator>, 3> schemes
+    const std::array<const math::Integrator*, 3> schemes
     {
-        leapfrog, euler, rk4
+        &leapfrog, &euler, &rk4
     };
 
     constexpr std::array timesteps{0.025, 0.05, 0.1, 0.2, 0.4, 0.5,

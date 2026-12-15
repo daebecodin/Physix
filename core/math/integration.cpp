@@ -1,22 +1,26 @@
 #include "integrators/euler.h"
+#include "integrators/integrator.h"
 #include "integrators/leapfrog.h"
 #include "integrators/rk4.h"
+#include "integrators/rk4-embedded.h"
 
 #include <cstddef>
 #include <vector>
 
 namespace math
 {
-    void EulerIntegrator::step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const
+    StepResult EulerIntegrator::step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const
     {
         std::vector<double> derivatives(state.size());
         evaluate(state, derivatives);
 
         for (std::size_t i = 0; i < state.size(); ++i)
             state[i] += dt * derivatives[i];
+
+        return {dt, dt};
     }
 
-    void LeapfrogIntegrator::step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const
+    StepResult LeapfrogIntegrator::step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const
     {
         std::vector<double> derivatives(state.size());
         evaluate(state, derivatives);
@@ -61,9 +65,11 @@ namespace math
         {
             state[half + i] += derivatives[half + i] * 0.5 * dt;
         }
+
+        return {dt, dt};
     }
 
-    void RK4Integrator::step(std::span<double> state, const ComputeDerivative &evaluate, double dt) const
+    StepResult RK4Integrator::step(std::span<double> state, const ComputeDerivative &evaluate, double dt) const
     {
 
         std::vector<double> trial_v(state.size());
@@ -92,6 +98,8 @@ namespace math
         {
             state[i] += (dt / 6) * (k1[i] + 2*k2[i] + 2*k3[i] + k4[i]);
         }
+
+        return {dt, dt};
     }
 
     void RK4Integrator::step_intermediate(std::span<const double> state, std::span<const double> derivative, std::span<double> trial, const double scale) const

@@ -19,6 +19,14 @@
 #include "integrators/integrator.h"
 #include "math/ode.h"
 
+/*
+ * 
+ */
+template<typename Real>
+static inline Real new_time(Real t, double dt)
+{
+    return t + static_cast<Real>(dt);
+}
 
 
 enum class Preset
@@ -51,7 +59,7 @@ class System
          * @param integrator Chosen integration algorithm.
          * @throws std::invalid_argument If a nonzero-mass source overlaps another body.
          */
-        void step(Real dt, const math::Integrator& integrator);
+        math::StepResult step(Real dt, const math::Integrator& integrator);
 
         /**
          * @brief Sets the gravitational constant used by later steps.
@@ -143,7 +151,7 @@ class System
         /*
          * 
          */
-        void step_batch(Real dt, const math::Integrator&);
+        math::StepResult step_batch(Real dt, const math::Integrator&);
 
 
 
@@ -155,10 +163,9 @@ inline System<Real>::System(Real G, Real C)
 {}
 
     template <class Real>
-inline void System<Real>::step(Real dt, const math::Integrator& integrator)
+inline math::StepResult System<Real>::step(Real dt, const math::Integrator& integrator)
 {
-    step_batch(dt, integrator);
-    t_ += dt;
+    return step_batch(dt, integrator);
 }
 
     template <class Real>
@@ -321,7 +328,7 @@ inline System<Real> System<Real>::build_preset(const Preset preset)
  * 
  */
     template <class Real>
-inline void System<Real>::step_batch(Real dt, const math::Integrator& integrator)
+inline math::StepResult System<Real>::step_batch(Real dt, const math::Integrator& integrator)
 {
     // vector to hold system state
     const auto count = size();
@@ -338,6 +345,7 @@ inline void System<Real>::step_batch(Real dt, const math::Integrator& integrator
 
         state[3 * i + 2] = particles.z()[i];
         state[3 * count + 3 * i + 2] = particles.vz()[i];
+
     }
 
     /*
@@ -359,9 +367,23 @@ inline void System<Real>::step_batch(Real dt, const math::Integrator& integrator
     };
 
     // integrate each particle
-    integrator.step(state, evaluate, dt);
+    const auto result = integrator.step(state, evaluate, dt);
 
     // fill position and velocity vectors of evaluated particles
     const std::span<double> updated(state);
+
+    // compute delta time
+    const Real next_time = new_time(t_, result.dt_used);
+    bool invalid_t = (next_time == t_) || !(std::isfinite(next_time));
+    if (invalid_t)
+    {
+        throw std::invalid_argument("new_time invalid");
+    }
+
     particles.setState(updated.first(3 * count), updated.subspan(3 * count));
+
+    t_ = next_time;
+
+    return result;
+
 }

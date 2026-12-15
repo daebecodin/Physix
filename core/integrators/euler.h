@@ -26,6 +26,6 @@ namespace math
              * @param[in] dt Duration of the step.
              * @throws std::bad_function_call If evaluate is empty.
              */
-            void step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const override;
+            StepResult step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const override;
     };
 }

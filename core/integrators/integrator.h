@@ -9,6 +9,22 @@
 
 namespace math
 {
+
+    /*
+     * StepResult
+     *
+     * @return the time steps between rk methods
+     */
+    struct StepResult
+    {
+        // time step for current method
+        double dt_used;
+
+        // time step for next nmethod
+        double dt_next;
+    };
+
+
     /**
      * @brief Placeholder for the Physix integrator base class.
      *
@@ -37,7 +53,7 @@ namespace math
             /*
              * virtual step function
              */
-            virtual void step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const = 0;
+            virtual StepResult step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const = 0;
 
 
 

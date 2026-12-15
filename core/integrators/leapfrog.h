@@ -26,6 +26,6 @@ namespace math
              * @param[in] evaluated Callback that fills the derivative buffer for a supplied state.
              * @param[in] dt Duration of the step.
              */
-            void step(std::span<double> state, const ComputeDerivative& evaluated, double dt) const override;
+            StepResult step(std::span<double> state, const ComputeDerivative& evaluated, double dt) const override;
     };
 }

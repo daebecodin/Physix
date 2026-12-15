@@ -16,7 +16,7 @@ namespace math
             /*
              *
              */
-            void step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const override;
+            StepResult step(std::span<double> state, const ComputeDerivative& evaluate, double dt) const override;
 
             /*
              *

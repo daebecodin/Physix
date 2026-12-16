@@ -47,6 +47,7 @@ namespace Physix::Render
             void fit_view();
             void load(const ScenePreset& preset);
             void draw_scene();
+            void draw_preview(ImDrawList& draw, Point offset) const;
             void shutdown_imgui();
             ImVec2 screen(Point world) const;
             Point world(ImVec2 screen) const;
@@ -66,6 +67,8 @@ namespace Physix::Render
             double mass_ = 12.0, radius_ = 5.0, density_ = 0.02;
             double launch_speed_scale_;
             int prediction_steps_ = 1200;
+            int prediction_sample_interval_ = 10;
+            double prediction_line_scale_ = 0.15;
             ImU64 tracer_count_ = WorkspaceScene::default_tracers;
             BodyId selected_ {};
             Camera2D camera_;

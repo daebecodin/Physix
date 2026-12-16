@@ -180,6 +180,46 @@ namespace
                 "One accepted SDL solar step must move the bodies to the recorded plot positions.");
     }
 
+    void test_orbit_preview_reference_frame()
+    {
+        WorkspaceScene scene(System<double>{1.0, 0.0});
+        const auto star = scene.add({10.0, -5.0, 0.0}, {3.0, 2.0, 0.0}, 100.0, 2.0);
+        const Point origin {35.0, -5.0, 0.0};
+        const Point velocity {3.0, 4.0, 0.0};
+        OrbitPreview preview;
+        preview.update(scene, origin, velocity, 0.0, 5);
+        require(preview.samples().size() == 1, "The preview should wait ten steps between samples.");
+        require(preview.samples().front().position.xyz() == origin.xyz(),
+                "An unanchored preview should start at the world-space launch point.");
+        require(!preview.update(scene, origin, velocity, 0.0, 5) && preview.samples().size() == 2,
+                "The sampling interval should carry across frame budgets.");
+
+        scene.set_relative_to(star);
+        const int sample_interval = 4;
+        require(preview.update(scene, origin, velocity, 0.0, 12, sample_interval),
+                "Changing the reference or cadence should restart the prediction.");
+        const auto samples = preview.samples();
+        require(samples.size() == 4, "The preview should keep the start and every fourth accepted step.");
+
+        auto expected = scene.system();
+        const auto star_particle = scene.find(star)->particle_id;
+        const auto candidate = expected.add({"Candidate", 0.0, 0.0, origin.xyz(), velocity.xyz()});
+        for (const auto& sample : samples)
+        {
+            const auto [x, y, z] = expected.position(candidate);
+            const auto [sx, sy, sz] = expected.position(star_particle);
+            require(sample.time == expected.time() &&
+                    sample.position.xyz() == Point{x - sx, y - sy, z - sz}.xyz(),
+                    "The preview should subtract the star's position at each predicted time.");
+            for (int step = 0; step < sample_interval; ++step)
+            {
+                expected.step(scene.dt, methods()[scene.method()].solver);
+            }
+        }
+        require(preview.update(scene, origin, {3.0, 4.1, 0.0}, 0.0, 0, sample_interval) &&
+                preview.samples().size() == 1, "A changed launch should discard the previous prediction.");
+    }
+
     void test_shared_system()
     {
         WorkspaceScene scene(demo::preset_info(Preset::Empty));
@@ -206,6 +246,36 @@ namespace
         require(accepted[2] == 5.0 && imported.bodies().front().position.xyz() == accepted,
                 "The workspace view should preserve the live system's full XYZ state.");
     }
+
+    void test_orbit_preview_tight_turn()
+    {
+        WorkspaceScene scene(System<double>{1.0, 0.0});
+        const auto star = scene.add({}, {}, 1'000.0, 8.0);
+        scene.set_relative_to(star);
+        const Point launch {10.0, 0.0, 0.0};
+        const Point velocity {0.0, 10.0, 0.0};
+        OrbitPreview sparse, refined, accepted;
+        sparse.update(scene, launch, velocity, 0.0, 20);
+        refined.update(scene, launch, velocity, 0.0, 20, 10, 0.1);
+        accepted.update(scene, launch, velocity, 0.0, 20, 1);
+        require(sparse.samples().size() == 3 && refined.samples().size() > 12,
+                "The preview should retain extra accepted positions along a tight turn.");
+        const auto positions = accepted.samples();
+        for (const auto& sample : refined.samples())
+        {
+            const auto it = std::ranges::find(positions, sample.time, &OrbitSample::time);
+            require(it != positions.end() && it->position.xyz() == sample.position.xyz(),
+                    "Refined points must come from the selected integrator at the same timestep.");
+        }
+        require(refined.samples().back().time == sparse.samples().back().time,
+                "Refinement should preserve the prediction horizon for the same step budget.");
+
+        OrbitPreview straight;
+        WorkspaceScene empty(System<double>{0.0, 0.0});
+        straight.update(empty, launch, velocity, 0.0, 20, 10, 0.1);
+        require(straight.samples().size() == 3,
+                "A straight path should retain the ten-step sampling cadence.");
+    }
 }
 
 int main()
@@ -215,5 +285,7 @@ int main()
     test_debris_reaggregates();
     test_reload_presets();
     test_catalog_scenes();
+    test_orbit_preview_reference_frame();
     test_shared_system();
+    test_orbit_preview_tight_turn();
 }

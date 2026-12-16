@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -121,21 +122,42 @@ namespace Physix::Render
             bool smooth_debris_ {}, tracer_disk_ {};
     };
 
-    /** @brief Incremental prediction that advances a copy of every body plus the launch candidate. */
+    struct OrbitSample
+    {
+        Point position;
+        double time;
+    };
+
+    /** @brief Predicts a launch and samples it in the workspace trail frame. */
     class OrbitPreview
     {
         public:
             void clear();
-            void update(const WorkspaceScene& scene, Point origin, Point velocity, double mass, int step_budget);
-            std::span<const Point> points() const { return points_; }
+            /** @return Whether the prediction restarted from the launch point. */
+            bool update(const WorkspaceScene& scene, Point origin, Point velocity, double mass, int step_budget,
+                        int sample_interval = 10, double max_chord_error = std::numeric_limits<double>::infinity());
+            std::span<const OrbitSample> samples() const { return samples_; }
 
         private:
-            std::vector<Point> points_;
+            struct ReferenceParticle
+            {
+                ParticleId id;
+                double weight;
+            };
+
+            OrbitSample current_sample() const;
+            void keep_curve_samples(std::span<const OrbitSample> block);
+
+            std::vector<OrbitSample> samples_;
+            std::vector<OrbitSample> pending_samples_;
+            std::vector<ReferenceParticle> reference_;
             std::optional<System<double>> system_;
             ParticleId candidate_ {};
+            BodyId relative_to_ {};
             Point origin_, velocity_;
-            std::size_t revision_ {}, method_ {}, steps_ {};
-            double dt_ {}, gravity_ {}, mass_ {}, next_dt_ {};
+            std::size_t revision_ {}, method_ {};
+            double dt_ {}, scene_time_ {}, mass_ {}, next_dt_ {}, max_chord_error_ {};
+            int sample_interval_ {};
             bool stopped_ {};
     };
 

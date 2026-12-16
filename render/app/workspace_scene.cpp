@@ -23,6 +23,7 @@ namespace Physix::Render
         using Clock = std::chrono::steady_clock;
         constexpr double sphere_volume_factor = 4.0 * std::numbers::pi / 3.0;
         constexpr std::size_t trail_length = 125;
+        constexpr std::size_t max_preview_samples = 10'000;
         constexpr std::size_t rk4_method = 2;
 
         bool finite(Point point)
@@ -409,57 +410,141 @@ namespace Physix::Render
 
     void OrbitPreview::clear()
     {
-        points_.clear();
+        samples_.clear();
+        pending_samples_.clear();
+        reference_.clear();
         system_.reset();
     }
 
-    void OrbitPreview::update(const WorkspaceScene& scene, Point origin, Point velocity, double mass, int step_budget)
+    OrbitSample OrbitPreview::current_sample() const
+    {
+        const auto [x, y, z] = system_->position(candidate_);
+        OrbitSample sample {{x, y, z}, system_->time()};
+        for (const auto& [id, weight] : reference_)
+        {
+            const auto [rx, ry, rz] = system_->position(id);
+            sample.position = sample.position - Point{rx, ry, rz} * weight;
+        }
+        return sample;
+    }
+
+    void OrbitPreview::keep_curve_samples(std::span<const OrbitSample> block)
+    {
+        if (block.size() < 2 || samples_.size() == max_preview_samples)
+        {
+            return;
+        }
+
+        // Split the chord where it deviates most from the sampled path in the canvas plane.
+        const Point start = block.front().position;
+        const Point chord = block.back().position - start;
+        const double chord_squared = chord.x * chord.x + chord.y * chord.y;
+        double max_error_squared = max_chord_error_ * max_chord_error_;
+        std::size_t split = 0;
+        for (std::size_t i = 1; i + 1 < block.size(); ++i)
+        {
+            const Point delta = block[i].position - start;
+            const double along = chord_squared > 0.0
+                ? std::clamp((delta.x * chord.x + delta.y * chord.y) / chord_squared, 0.0, 1.0)
+                : 0.0;
+            const Point error = delta - chord * along;
+            const double error_squared = error.x * error.x + error.y * error.y;
+            if (error_squared > max_error_squared)
+            {
+                split = i;
+                max_error_squared = error_squared;
+            }
+        }
+        if (split == 0)
+        {
+            samples_.push_back(block.back());
+            return;
+        }
+        keep_curve_samples(block.first(split + 1));
+        keep_curve_samples(block.subspan(split));
+    }
+
+    bool OrbitPreview::update(const WorkspaceScene& scene, Point origin, Point velocity, double mass, int step_budget,
+                              int sample_interval, double max_chord_error)
     {
         if (scene.dt <= 0.0)
         {
             clear();
-            return;
+            return true;
         }
+        sample_interval = std::clamp(sample_interval, 1, 100);
         const bool restart = !system_ || revision_ != scene.revision() || method_ != scene.method() ||
-                             dt_ != scene.dt || gravity_ != scene.gravity() || mass_ != mass ||
-                             (origin_ - origin).squared_length() > 1e-10 ||
-                             (velocity_ - velocity).squared_length() > 1e-10;
+                             dt_ != scene.dt || scene_time_ != scene.time() || mass_ != mass ||
+                             relative_to_ != scene.relative_to() || sample_interval_ != sample_interval ||
+                             max_chord_error_ != max_chord_error ||
+                             origin_.xyz() != origin.xyz() || velocity_.xyz() != velocity.xyz();
         if (restart)
         {
+            clear();
             origin_ = origin;
             velocity_ = velocity;
             revision_ = scene.revision();
             method_ = scene.method();
-            gravity_ = scene.gravity();
+            scene_time_ = scene.time();
             mass_ = mass;
+            relative_to_ = scene.relative_to();
             next_dt_ = dt_ = scene.dt;
-            steps_ = 0;
+            sample_interval_ = sample_interval;
+            max_chord_error_ = max_chord_error;
             system_.emplace(scene.gravity(), scene.system().speed_of_light());
             system_->set_gravity_solver(scene.gravity_solver());
             system_->set_barnes_hut_opening_angle(scene.opening_angle());
             system_->set_gravity_softening(scene.softening());
             candidate_ = system_->add({"Candidate", mass, 0.0, origin.xyz(), velocity.xyz()});
+            const auto* clump = scene.find_clump(relative_to_);
             for (const auto& body : scene.bodies())
-                if (body.mass > 0.0)
-                    system_->add({"Body", body.mass, body.radius, body.position.xyz(), body.velocity.xyz()});
-            points_.assign(1, origin);
-            stopped_ = false;
+            {
+                const bool is_reference = body.id == relative_to_;
+                if (body.mass <= 0.0 && !is_reference)
+                {
+                    continue;
+                }
+                const auto id = system_->add({"Body", body.mass, body.radius, body.position.xyz(), body.velocity.xyz()});
+                if (is_reference)
+                {
+                    reference_.push_back({id, 1.0});
+                }
+                else if (clump && body.clump == relative_to_)
+                {
+                    reference_.push_back({id, body.mass / clump->mass});
+                }
+            }
+            const auto start = current_sample();
+            stopped_ = !finite(start.position);
+            if (!stopped_)
+            {
+                samples_.push_back(start);
+                pending_samples_.push_back(start);
+            }
         }
 
         const auto selected = methods()[method_];
         const auto deadline = Clock::now() + std::chrono::microseconds(7500);
-        for (int step = 0; !stopped_ && step < step_budget && points_.size() < 10'000 && Clock::now() < deadline; ++step)
+        for (int step = 0; !stopped_ && step < step_budget && samples_.size() < max_preview_samples &&
+             Clock::now() < deadline; ++step)
         {
             try
             {
                 const double proposal = selected.adaptive ? std::min(dt_, next_dt_) : dt_;
                 const auto result = system_->step(proposal, selected.solver);
                 next_dt_ = result.dt_next;
-                ++steps_;
-                if (steps_ == 1 || steps_ % 10 == 0)
+                const auto sample = current_sample();
+                if (!finite(sample.position))
                 {
-                    const auto [x, y, z] = system_->position(candidate_);
-                    points_.push_back({x, y, z});
+                    stopped_ = true;
+                    break;
+                }
+                pending_samples_.push_back(sample);
+                if (pending_samples_.size() > static_cast<std::size_t>(sample_interval_))
+                {
+                    keep_curve_samples(pending_samples_);
+                    pending_samples_.front() = sample;
+                    pending_samples_.resize(1);
                 }
             }
             catch (const std::exception&)
@@ -468,5 +553,11 @@ namespace Physix::Render
                 break;
             }
         }
+        if (stopped_)
+        {
+            keep_curve_samples(pending_samples_);
+            pending_samples_.clear();
+        }
+        return restart;
     }
 }

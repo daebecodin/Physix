@@ -335,6 +335,8 @@ namespace Physix::Render
                 scene_.set_gravity(gravity);
             slider("Simulation speed", scene_.speed, 0.0, 240.0, "%.1f sim/s");
             ImGui::SliderInt("Prediction steps / frame", &prediction_steps_, 1, 20'000);
+            ImGui::SliderInt("Max steps per preview segment", &prediction_sample_interval_, 1, 100);
+            slider("Prediction line scale", prediction_line_scale_, 0.02, 1.0, "%.2f×");
             if (ImGui::MenuItem("Stop relative trails", nullptr, false, scene_.relative_to() != 0))
                 scene_.set_relative_to(0);
             ImGui::EndMenu();
@@ -707,9 +709,16 @@ namespace Physix::Render
             }
         }
         if (anchor_ && ImGui::IsMousePosValid() && trails_ && !launch_particle_body_)
-            preview_.update(scene_, *anchor_, launch_velocity(*anchor_, world(io.MousePos)), launch_mass(), prediction_steps_);
+        {
+            const auto velocity = launch_velocity(*anchor_, world(io.MousePos));
+            const double max_chord_error = 0.5 / camera_.zoom;
+            preview_.update(scene_, *anchor_, velocity, launch_mass(), prediction_steps_,
+                            prediction_sample_interval_, max_chord_error);
+        }
         else
+        {
             preview_.clear();
+        }
     }
 
     void Workspace::draw_scene()
@@ -792,8 +801,36 @@ namespace Physix::Render
                 draw_arrow(*draw, position, tip, IM_COL32(245, 245, 255, 245), 2.0f);
             }
         }
-        const auto points = preview_.points();
-        for (std::size_t i = 1; i < points.size(); ++i)
-            draw->AddLine(screen(points[i - 1]), screen(points[i]), IM_COL32(106, 178, 255, 228), 1.4f);
+        draw_preview(*draw, offset);
+    }
+
+    void Workspace::draw_preview(ImDrawList& draw, Point offset) const
+    {
+        const auto samples = preview_.samples();
+        const double scaled_radius = radius_ * camera_.zoom * prediction_line_scale_;
+        if (samples.size() < 2 || scaled_radius <= 0.0)
+        {
+            return;
+        }
+
+        const auto flags = draw.Flags;
+        for (std::size_t i = 0; i + 1 < samples.size(); ++i)
+        {
+            const double taper = 0.5 + static_cast<double>(i) / static_cast<double>(samples.size());
+            const float width = static_cast<float>(taper * scaled_radius);
+            const float opacity = static_cast<float>(std::clamp(taper, 0.0, 1.0));
+            const auto start = screen(samples[i].position + offset);
+            const auto end = screen(samples[i + 1].position + offset);
+            if (!std::isfinite(start.x) || !std::isfinite(start.y) ||
+                !std::isfinite(end.x) || !std::isfinite(end.y))
+            {
+                continue;
+            }
+
+            // ImGui clamps antialiased lines to at least one pixel. Preserve narrower world-space widths.
+            draw.Flags = width < 1.0f ? flags & ~ImDrawListFlags_AntiAliasedLines : flags;
+            draw.AddLine(start, end, ImGui::ColorConvertFloat4ToU32({0.5f, 0.7f, 1.0f, opacity}), width);
+        }
+        draw.Flags = flags;
     }
 }

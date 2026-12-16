@@ -1,5 +1,5 @@
-#include "scene_presets.h"
-#include "system/debris_presets.h"
+#include "workspace_scene.h"
+#include "system/particle_body.h"
 
 #include "integrators/euler.h"
 #include "integrators/leapfrog.h"
@@ -86,9 +86,9 @@ namespace Physix::Render
             set_method(rk4_method);
     }
 
-    void WorkspaceScene::load(const ScenePreset& preset, std::size_t tracer_count)
+    void WorkspaceScene::load(const ScenePreset& preset, Demo::PresetOptions options)
     {
-        auto initial = preset.build(tracer_count);
+        auto initial = Demo::build_preset(preset.id, options);
         if (preset.method)
             set_method(*preset.method);
         dt = preset.timestep;

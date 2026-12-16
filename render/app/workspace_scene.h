@@ -1,7 +1,7 @@
 #pragma once
 
 #include "integrators/integrator.h"
-#include "system/system.h"
+#include "demo/presets/catalog.h"
 
 #include <array>
 #include <cstddef>
@@ -14,8 +14,7 @@
 
 namespace Physix::Render
 {
-    struct ScenePreset;
-    inline constexpr double default_gravity_softening = 0.35;
+    using ScenePreset = Physix::Demo::PresetInfo;
 
     struct Point
     {
@@ -64,11 +63,11 @@ namespace Physix::Render
     class WorkspaceScene
     {
         public:
-            static constexpr std::size_t default_tracers = 4096;
+            static constexpr std::size_t default_tracers = Demo::default_disk_tracers;
 
             explicit WorkspaceScene(const ScenePreset& preset);
             explicit WorkspaceScene(System<double> system);
-            void load(const ScenePreset& preset, std::size_t tracer_count = default_tracers);
+            void load(const ScenePreset& preset, Demo::PresetOptions options = {});
             void clear();
             BodyId add(Point position, Point velocity, double mass, double radius);
             BodyId add_particle_body(Point position, Point velocity, double mass, double radius);

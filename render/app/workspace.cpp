@@ -1,7 +1,7 @@
 #include "workspace.h"
 
 #include "render_app.h"
-#include "scene_presets.h"
+#include "demo/presets/catalog.h"
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlgpu3.h>
 
@@ -39,11 +39,6 @@ namespace Physix::Render
                                        flags | ImGuiSliderFlags_AlwaysClamp);
         }
 
-        Point launch_velocity(Point anchor, Point pointer)
-        {
-            return (anchor - pointer) * 0.01;
-        }
-
         void draw_arrow(ImDrawList& draw, ImVec2 from, ImVec2 to, ImU32 color, float thickness)
         {
             const float dx = to.x - from.x;
@@ -70,9 +65,10 @@ namespace Physix::Render
         : Workspace(WorkspaceScene(std::move(system)), title)
     {}
 
-    Workspace::Workspace(WorkspaceScene scene, std::string_view title)
+    Workspace::Workspace(WorkspaceScene scene, std::string_view title, double launch_speed_scale)
         : window_(create_window(title), SDL_DestroyWindow),
-          renderer_(*window_, detail::default_shader_directory()), scene_(std::move(scene))
+          renderer_(*window_, detail::default_shader_directory()), scene_(std::move(scene)),
+          launch_speed_scale_(launch_speed_scale)
     {
         IMGUI_CHECKVERSION();
         context_ = ImGui::CreateContext();
@@ -193,7 +189,12 @@ namespace Physix::Render
         {
             if (preset.tracer_disk && tracer_count_ > std::numeric_limits<std::size_t>::max())
                 throw std::length_error("The requested tracer count exceeds this build's size range.");
-            scene_.load(preset, static_cast<std::size_t>(tracer_count_));
+            Demo::PresetOptions options;
+            if (preset.tracer_disk)
+            {
+                options.tracer_count = static_cast<std::size_t>(tracer_count_);
+            }
+            scene_.load(preset, options);
         }
         catch (const std::exception& error)
         {
@@ -216,15 +217,23 @@ namespace Physix::Render
             return;
         if (ImGui::BeginMenu("Presets"))
         {
-            for (const auto* preset : presets::menu)
-                if (ImGui::MenuItem(preset->name))
-                    load(*preset);
+            for (const auto& preset : Demo::preset_catalog())
+            {
+                if (ImGui::MenuItem(preset.name))
+                {
+                    load(preset);
+                }
+            }
             ImGui::Separator();
             if (ImGui::BeginMenu("Open in new window"))
             {
-                for (const auto* preset : presets::menu)
-                    if (ImGui::MenuItem(preset->name))
-                        new_window_ = preset;
+                for (const auto& preset : Demo::preset_catalog())
+                {
+                    if (ImGui::MenuItem(preset.name))
+                    {
+                        new_window_ = &preset;
+                    }
+                }
                 ImGui::EndMenu();
             }
             ImGui::EndMenu();
@@ -238,6 +247,7 @@ namespace Physix::Render
             else
                 slider("Mass", mass_, 0.0, 10'000.0, "%.4g", ImGuiSliderFlags_Logarithmic);
             slider("Radius", radius_, 0.0, 1'000.0, "%.3g", ImGuiSliderFlags_Logarithmic);
+            slider("Launch speed scale", launch_speed_scale_, 0.001, 1.0, "%.3f", ImGuiSliderFlags_Logarithmic);
             if (use_density_)
                 ImGui::Text("Mass %.5g", launch_mass());
             ImGui::TextUnformatted("Drag back, then release along the arrow.");
@@ -309,7 +319,7 @@ namespace Physix::Render
             ImGui::InputScalar("Tracer count", ImGuiDataType_U64, &tracer_count_);
             if (ImGui::Button("Load tracer disk"))
             {
-                load(presets::tracer_disk);
+                load(Demo::preset_info(Preset::TracerDisk));
                 ImGui::CloseCurrentPopup();
             }
             ImGui::EndMenu();
@@ -590,6 +600,11 @@ namespace Physix::Render
         return use_density_ ? density_ * (4.0 / 3.0) * std::numbers::pi * radius_ * radius_ * radius_ : mass_;
     }
 
+    Point Workspace::launch_velocity(Point anchor, Point pointer) const
+    {
+        return (anchor - pointer) * launch_speed_scale_;
+    }
+
     void Workspace::fit_view()
     {
         std::vector<Disc> bounds;
@@ -773,8 +788,7 @@ namespace Physix::Render
             if (anchor_)
             {
                 draw->AddLine(position, mouse, IM_COL32(169, 190, 215, 135), 1.0f);
-                const auto velocity = launch_velocity(*anchor_, world(mouse));
-                const auto tip = screen(*anchor_ + velocity * 100.0);
+                const auto tip = screen(*anchor_ + (*anchor_ - world(mouse)));
                 draw_arrow(*draw, position, tip, IM_COL32(245, 245, 255, 245), 2.0f);
             }
         }

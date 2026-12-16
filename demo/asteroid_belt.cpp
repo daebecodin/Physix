@@ -4,33 +4,24 @@
  */
 
 #include "integrators/leapfrog.h"
-#include "orbit/circular_belt.h"
+#include "demo/presets/catalog.h"
 #include "plot/animation.h"
 #include "system/simulation.h"
-
-#include <numbers>
 
 /** @brief Sets up the belt, records its orbits, and displays the recorded frames. */
 int main()
 {
-    // In AU, years, and solar masses, these settings give a one-year orbit at 1 AU.
-    const orbit::CircularBeltParams belt
-    {
-        .primary = {.name = "Sun", .mass = 1.0},
-        .G = 4.0 * std::numbers::pi * std::numbers::pi,
-        .inner_radius = 2.0,
-        .outer_radius = 3.5,
-        .tracer_count = 128
-    };
-    const auto system = orbit::build_circular_belt(belt);
+    namespace demo = Physix::Demo;
+    const auto& preset = demo::preset_info(Preset::AsteroidBelt);
+    const auto system = demo::build_preset(preset.id);
     const math::LeapfrogIntegrator leapfrog;
 
     // Advance 20 simulated years and save one position frame per tenth of a year.
     const auto history = record_position({
-        .name = "Asteroid Belt",
+        .name = preset.name,
         .system = system,
         .integrator = leapfrog,
-        .dt = 1.0 / 120.0,
+        .dt = preset.timestep,
         .steps = 2'400,
         .save_every = 12
     });
@@ -39,7 +30,7 @@ int main()
     Physix::Plot::animate(history, {
         .plot = {
             .dimension = Physix::Plot::Dimension::ThreeD,
-            .title = "Asteroid Belt",
+            .title = preset.name,
             .x_label = "x (AU)",
             .y_label = "y (AU)",
             .z_label = "z (AU)",

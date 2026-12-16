@@ -13,6 +13,7 @@ plots or the standalone SDL3 workspace.
 
 1. **Set up** a system with [`System<double>::Builder`](core/system/system.h)
    or `System::build()` and your own particle masses, positions, and velocities.
+   Use the [preset catalog](demo/presets/catalog.h) and `Physix::Demo::build_preset(Preset, PresetOptions)` to build any of the nine systems.
    Use `System::build_preset()` for Sun–Earth, Earth–Moon, or the Sun and eight
    planets. The
    [presets](core/constants/solar_system_constants.h) use JPL Horizons state
@@ -54,7 +55,7 @@ of the current positions.
 
 ### 3D Solar System example
 
-This example uses the [3D demo's preset](demos/initial_positions_3D.cpp) to
+This example uses the [3D demo's preset](demo/initial_positions_3D.cpp) to
 run Leapfrog for one year with a 0.25-day timestep. It records a sample each
 day and at the endpoint. The same history supplies the 3D trajectories and
 the energy conservation plot, which shows the relative energy error
@@ -129,7 +130,7 @@ The **Barnes-Hut** menu selects the gravity solver and opening angle. Use
 **Load tracer disk** to orbit thousands of equal-size, massless particles
 around a compact primary.
 
-[`renderer_demo`](demos/renderer.cpp) is a separate moon-accretion demo that
+[`renderer_demo`](demo/renderer.cpp) is a separate moon-accretion demo that
 uses softened gravity and inelastic mergers. For a custom view of
 your own `System`, use [`RenderApp`](render/render_app.h) and
 [`SystemRenderer`](render/system_renderer.h). These views can also display SPH
@@ -165,15 +166,17 @@ Use a [plots build](COMMANDS.md#plots-only) to run these demos with ImPlot3D.
 
 | Demo | Regular build | Release build |
 | --- | --- | --- |
-| [2D Solar System](demos/initial_positions_2D.cpp) | `./build/plots/initial_positions_2D` | `./build/plots-release/initial_positions_2D` |
-| [3D Solar System](demos/initial_positions_3D.cpp) | `./build/plots/initial_positions_3D` | `./build/plots-release/initial_positions_3D` |
-| [Fixed-step integrator comparison](demos/fixed_step_comparison.cpp) | `./build/plots/fixed_step_comparison` | `./build/plots-release/fixed_step_comparison` |
-| [Fixed-step and adaptive integrator comparison](demos/integrator_comparison.cpp) | `./build/plots/integrator_comparison` | `./build/plots-release/integrator_comparison` |
-| [Adaptive integrator comparison](demos/adaptive_integrator_comparison.cpp) | `./build/plots/adaptive_integrator_comparison` | `./build/plots-release/adaptive_integrator_comparison` |
-| [Asteroid belt playback](demos/asteroid_belt.cpp) | `./build/plots/asteroid_belt` | `./build/plots-release/asteroid_belt` |
-| [Tidal force playback](demos/debris_playback.cpp) | `./build/plots/debris_playback` | `./build/plots-release/debris_playback` |
+| [2D Solar System](demo/initial_positions_2D.cpp) | `./build/plots/initial_positions_2D` | `./build/plots-release/initial_positions_2D` |
+| [3D Solar System](demo/initial_positions_3D.cpp) | `./build/plots/initial_positions_3D` | `./build/plots-release/initial_positions_3D` |
+| [Fixed-step integrator comparison](demo/fixed_step_comparison.cpp) | `./build/plots/fixed_step_comparison` | `./build/plots-release/fixed_step_comparison` |
+| [Fixed-step and adaptive integrator comparison](demo/integrator_comparison.cpp) | `./build/plots/integrator_comparison` | `./build/plots-release/integrator_comparison` |
+| [Adaptive integrator comparison](demo/adaptive_integrator_comparison.cpp) | `./build/plots/adaptive_integrator_comparison` | `./build/plots-release/adaptive_integrator_comparison` |
+| [Asteroid belt playback](demo/asteroid_belt.cpp) | `./build/plots/asteroid_belt` | `./build/plots-release/asteroid_belt` |
+| [Tidal force playback](demo/debris_playback.cpp) | `./build/plots/debris_playback` | `./build/plots-release/debris_playback` |
 
-Both Solar System demos simulate 200 years at a timestep of 0.1 days and mark
+Open any catalog entry from the SDL **Presets** menu or pass its display name at startup, for example `./build/full/physix_sdl "Solar System"`. Both position demos accept `--snapshot` followed by the same display name, for example `./build/full/initial_positions_3D --snapshot "Asteroid Belt"`. The snapshot defaults to the solar system and uses the configured plotting backend.
+
+With no arguments, both Solar System demos simulate 200 years at a timestep of 0.1 days and mark
 each body's last saved position. The 2D demo compares Forward Euler and
 Leapfrog with trajectory and relative energy error plots, sampling every half
 day. The 3D demo plots trajectories for Forward Euler, Leapfrog, and RK4,

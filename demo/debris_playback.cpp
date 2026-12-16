@@ -1,6 +1,6 @@
 #include "integrators/leapfrog.h"
 #include "plot/animation.h"
-#include "system/debris_presets.h"
+#include "demo/presets/catalog.h"
 #include "system/simulation.h"
 
 #include <iostream>
@@ -15,13 +15,14 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    const auto system = moon_disk ? Physix::Debris::build_moon_disk() : Physix::Debris::build_tidal_disruption();
-    const auto name = moon_disk ? "Moon-forming disk" : "Tidal disruption";
+    namespace demo = Physix::Demo;
+    const auto& preset = demo::preset_info(moon_disk ? Preset::MoonDisk : Preset::TidalDisruption);
+    const auto system = demo::build_preset(preset.id);
     const math::LeapfrogIntegrator leapfrog;
-    const auto history = record_position({.name = name, .system = system, .integrator = leapfrog,
-                                          .dt = Physix::Debris::timestep,
+    const auto history = record_position({.name = preset.name, .system = system, .integrator = leapfrog,
+                                          .dt = preset.timestep,
                                           .steps = moon_disk ? 2'000u : 3'000u, .save_every = 10});
     Physix::Plot::animate(history, {
-        .plot = {.dimension = Physix::Plot::Dimension::ThreeD, .title = name, .marker_size = 3.0f}
+        .plot = {.dimension = Physix::Plot::Dimension::ThreeD, .title = preset.name, .marker_size = 3.0f}
     });
 }

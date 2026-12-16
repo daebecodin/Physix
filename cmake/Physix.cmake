@@ -52,10 +52,13 @@ if(NOT TARGET physix)
         "${PHYSIX_ROOT}/core/sph/sph.cpp"
         "${PHYSIX_ROOT}/core/system/gravity_solver.cpp"
         "${PHYSIX_ROOT}/core/system/debris.cpp"
-        "${PHYSIX_ROOT}/core/system/debris_presets.cpp"
+        "${PHYSIX_ROOT}/core/system/particle_body.cpp"
+        "${PHYSIX_ROOT}/demo/presets/debris_presets.cpp"
+        "${PHYSIX_ROOT}/demo/presets/catalog.cpp"
     )
 
     target_include_directories(physix PUBLIC
+        "${PHYSIX_ROOT}"
         "${PHYSIX_ROOT}/core"
         "${PHYSIX_ROOT}/core/barns-hut"
         "${PHYSIX_ROOT}/core/particle"

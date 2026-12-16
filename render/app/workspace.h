@@ -20,6 +20,7 @@ namespace Physix::Render
         public:
             explicit Workspace(const ScenePreset& preset);
             Workspace(System<double> system, std::string_view title);
+            Workspace(WorkspaceScene scene, std::string_view title, double launch_speed_scale = 0.01);
             ~Workspace();
             Workspace(const Workspace&) = delete;
             Workspace& operator=(const Workspace&) = delete;
@@ -31,8 +32,6 @@ namespace Physix::Render
             const ScenePreset* frame(double elapsed_wall_time);
 
         private:
-            Workspace(WorkspaceScene scene, std::string_view title);
-
             struct PanGesture
             {
                 Point anchor;
@@ -53,6 +52,7 @@ namespace Physix::Render
             Point world(ImVec2 screen) const;
             BodyId pick(ImVec2 mouse) const;
             double launch_mass() const;
+            Point launch_velocity(Point anchor, Point pointer) const;
 
             std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window_;
             DiscRenderer renderer_;
@@ -64,6 +64,7 @@ namespace Physix::Render
             bool grid_ = true, help_open_ {};
             bool launch_particle_body_ {};
             double mass_ = 12.0, radius_ = 5.0, density_ = 0.02;
+            double launch_speed_scale_;
             int prediction_steps_ = 1200;
             ImU64 tracer_count_ = WorkspaceScene::default_tracers;
             BodyId selected_ {};

@@ -14,6 +14,7 @@
 
 #include "barns-hut/bhtree.h"
 #include "integrators/euler.h"
+#include "demo/presets/solar_system_bodies.h"
 #include "integrators/leapfrog.h"
 #include "integrators/rk4-embedded.h"
 #include "integrators/rk4.h"

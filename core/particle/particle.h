@@ -123,6 +123,9 @@ class ParticleBatch
          */
         std::span<const double> x() const;
 
+        /** @brief Particle names in the same slot order as positions and masses. */
+        std::span<const std::string> names() const { return names_; }
+
         /**
          * @brief Borrows the y coordinates of all particles.
          * @return A read-only view in storage-slot order.

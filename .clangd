@@ -2,7 +2,7 @@ CompileFlags:
   CompilationDatabase: build
 ---
 If:
-  PathMatch: '(render/.*|demos/renderer\.cpp)'
+  PathMatch: '(render/.*|demo/renderer\.cpp)'
 CompileFlags:
   CompilationDatabase: build/sdl-release
 ---

@@ -1,5 +1,6 @@
 #include "render_app.h"
 #include "barns-hut/bhtree.h"
+#include "demo/presets/catalog.h"
 #include "integrators/leapfrog.h"
 #include "math/numerical.h"
 
@@ -11,8 +12,6 @@
 #include <cmath>
 #include <cstdio>
 #include <exception>
-#include <numbers>
-#include <random>
 #include <span>
 #include <vector>
 
@@ -21,11 +20,6 @@ namespace
     using Vec3 = std::array<double, 3>;
     using Physix::Render::Disc;
 
-    constexpr std::size_t debris_count = 512;
-    constexpr double disk_mass = 0.075;
-    constexpr double initial_parcel_mass = disk_mass / debris_count;
-    constexpr double gravity = 1.0;
-    constexpr double softening = 0.025;
     constexpr double timestep = 0.04;
 
     struct Parcel
@@ -41,36 +35,26 @@ namespace
         return math::squaredMagnitude(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     }
 
-    std::vector<Parcel> make_disk()
-    {
-        // Mass and radius of the primary are one. Place the debris in a cool, nearly circular disk.
-        std::vector<Parcel> parcels {{{}, {}, 1.0, 1.0}};
-        parcels.reserve(debris_count + 1);
-        std::mt19937 random(2026);
-        std::uniform_real_distribution<double> unit(0.0, 1.0);
-        const double parcel_radius = 1.25 * std::cbrt(initial_parcel_mass);
-        while (parcels.size() <= debris_count)
-        {
-            const double radius = std::sqrt(std::lerp(3.1 * 3.1, 4.6 * 4.6, unit(random)));
-            const double angle = 2.0 * std::numbers::pi * unit(random);
-            const double x = std::cos(angle);
-            const double y = std::sin(angle);
-            const Vec3 position {radius * x, radius * y, 0.0};
-            // The debris begins as separate parcels with no contacts or pre-existing moonlet.
-            if (std::any_of(parcels.begin() + 1, parcels.end(), [&](const Parcel& parcel) {
-                    return separation_squared(position, parcel.position) < 4.0 * parcel_radius * parcel_radius;
-                }))
-                continue;
-
-            const double speed = std::sqrt(gravity / radius);
-            parcels.push_back({position, {-speed * y, speed * x, 0.0}, initial_parcel_mass, parcel_radius});
-        }
-        return parcels;
-    }
-
     class AccretionDemo
     {
         public:
+            explicit AccretionDemo(const System<double>& initial)
+                : gravity(initial.gravity()), softening(initial.gravity_softening()),
+                  opening_angle(initial.barnes_hut_opening_angle())
+            {
+                const auto& batch = initial.particle_batch();
+                parcels_.reserve(initial.size());
+                for (std::size_t i = 0; i < initial.size(); ++i)
+                {
+                    parcels_.push_back({{batch.x()[i], batch.y()[i], batch.z()[i]},
+                                        {batch.vx()[i], batch.vy()[i], batch.vz()[i]},
+                                        batch.masses()[i], batch.radii()[i]});
+                }
+                initial_parcel_mass = parcels_.at(1).mass;
+            }
+
+            double seed_mass() const { return initial_parcel_mass; }
+
             void step()
             {
                 const auto stride = 3 * parcels_.size();
@@ -87,7 +71,7 @@ namespace
                 integrator_.step(state_, [&](std::span<const double> trial, std::span<double> derivative) {
                     std::ranges::copy(trial.last(stride), derivative.begin());
                     math::computeBarnesHutAccelerations(trial.first(stride), masses_, gravity,
-                                                        derivative.last(stride), 0.4, softening);
+                                                        derivative.last(stride), opening_angle, softening);
                 }, timestep);
 
                 for (std::size_t i = 0; i < parcels_.size(); ++i)
@@ -165,7 +149,8 @@ namespace
                 std::erase_if(parcels_, [](const Parcel& parcel) { return parcel.mass == 0.0; });
             }
 
-            std::vector<Parcel> parcels_ = make_disk();
+            double gravity, softening, opening_angle, initial_parcel_mass;
+            std::vector<Parcel> parcels_;
             std::vector<double> state_;
             std::vector<double> masses_;
             math::LeapfrogIntegrator integrator_;
@@ -192,8 +177,8 @@ namespace
 
     void run()
     {
-        AccretionDemo simulation;
-        std::array<Disc, debris_count> debris;
+        AccretionDemo simulation(Physix::Demo::build_preset(Preset::MoonDisk));
+        std::vector<Disc> debris(simulation.parcels().size() - 1);
         std::array<Disc, 1> primary {Disc {.color = {0.28f, 0.47f, 0.85f, 1.0f}}};
         update_view(simulation, debris, primary.front());
         Physix::Render::RenderApp app;
@@ -217,7 +202,7 @@ namespace
                 char title[160];
                 std::snprintf(title, sizeof(title),
                               "Physix | Moon formation  •  time %.0f  •  debris %zu  •  largest bound clump %.0fx seed mass",
-                              simulation.time(), simulation.parcels().size() - 1, largest / initial_parcel_mass);
+                              simulation.time(), simulation.parcels().size() - 1, largest / simulation.seed_mass());
                 SDL_SetWindowTitle(SDL_GetWindowFromID(window), title);
                 title_time = simulation.time();
             }

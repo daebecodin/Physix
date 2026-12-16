@@ -102,7 +102,7 @@ Physix already has all four stages. Use the checks below to identify which behav
 - [ ] Assemble mixed frames at one accepted simulation time. If diagnostic sampling runs less often than physics, keep the ordinary-body data from the same sampled time for the combined frame. Check the frame timestamp before drawing.
 - [ ] Compare an overview and close-up of the same accepted state. If small orbiting bodies disappear at overview scale, try a minimum marker size in drawable pixels. Add the smooth gas view after the disc view works.
 - [ ] Measure gravity, hydro, diagnostic sampling, upload, and drawing before increasing particle count. Use [indexed instancing][sdlinstance], [compute sprite preparation][sdlcompute], or [indirect drawing][sdlindirect] as references only when measurements point to that part of the frame.
-- [x] Verify a scripted 10,000-particle split with GPU field readback. The current demo uses the same surface shader for a live post-impact debris disk. Softened Barnes–Hut gravity and inelastic contact mergers advance the parcels in dimensionless units. [Accretion demo](../demos/renderer.cpp) · [Surface shader](../render/shaders/surface.frag.hlsl)
+- [x] Verify a scripted 10,000-particle split with GPU field readback. The current demo uses the same surface shader for a live post-impact debris disk. Softened Barnes–Hut gravity and inelastic contact mergers advance the parcels in dimensionless units. [Accretion demo](../demo/renderer.cpp) · [Surface shader](../render/shaders/surface.frag.hlsl)
 
 [sdlpull]: ../../../gh-clones/SDL_gpu_examples/Examples/PullSpriteBatch.c
 [sdlvert]: ../../../gh-clones/SDL_gpu_examples/Content/Shaders/Source/PullSpriteBatch.vert.hlsl
@@ -139,5 +139,5 @@ Physix already has all four stages. Use the checks below to identify which behav
 [adaptive]: ../core/sph/adaptive_sph.cpp
 [tests]: ../tests/system_test.cpp
 [cmake]: ../cmake/Physix.cmake
-[belt]: ../demos/asteroid_belt.cpp
+[belt]: ../demo/asteroid_belt.cpp
 [trajectory]: ../core/plot/trajectory.h

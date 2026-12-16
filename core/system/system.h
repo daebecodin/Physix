@@ -16,7 +16,9 @@
 #include "gravity_solver.h"
 #include "debris.h"
 #include "plot/position_plot.h"
-#include "solar_system_bodies.h"
+#include "constants/solar_system_constants.h"
+#include "demo/presets/preset.h"
+#include <type_traits>
 #include "math/energy.h"
 #include "math/gravity_detail.h"
 #include "math/mechanics.h"
@@ -35,13 +37,6 @@ static inline Real new_time(Real t, double dt)
     return t + static_cast<Real>(dt);
 }
 
-
-enum class Preset
-{
-    SolarSystem,
-    SunEarth,
-    EarthMoon
-};
 
 /** @brief Mechanical and thermal initial conditions for one gas particle. */
 struct GasInitialConditions
@@ -674,33 +669,20 @@ inline System<Real> System<Real>::build(std::span<const ParticleInitialCondition
     return system;
 }
 
-    template <class Real>
-inline System<Real> System<Real>::build_preset(const Preset preset)
+template <class Real>
+inline System<Real> System<Real>::build_preset(Preset preset)
 {
+    namespace demo = Physix::Demo;
     namespace initial = Physix::InitialConditions;
-
-    const Real G = static_cast<Real>(initial::G);
-    const Real C = static_cast<Real>(initial::C);
-
-    switch (preset)
+    if constexpr (std::is_same_v<Real, double>)
     {
-        case Preset::SunEarth:
-            {
-                const std::array particles{initial::Sun, initial::Earth};
-                return build(particles, G, C);
-            }
-        case Preset::EarthMoon:
-            {
-                const std::array particles{initial::Earth, initial::Moon};
-                return build(particles, G, C);
-            }
-        case Preset::SolarSystem:
-            return build(initial::SolarSystem, G, C);
+        return demo::build_preset(preset);
     }
-
-    throw std::invalid_argument("Unknown initial-condition preset.");
+    else
+    {
+        return build(demo::solar_bodies(preset), static_cast<Real>(initial::G), static_cast<Real>(initial::C));
+    }
 }
-
 
 template <class Real>
 inline std::vector<double> System<Real>::pack_state() const

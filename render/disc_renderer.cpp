@@ -1,4 +1,5 @@
 #include "disc_renderer.h"
+#include "math/numerical.h"
 
 #include <SDL3/SDL.h>
 
@@ -61,7 +62,9 @@ namespace Physix::Render
             const auto path = (directory / (std::string(name) + extension)).string();
             std::unique_ptr<void, decltype(&SDL_free)> code(SDL_LoadFile(path.c_str(), &info.code_size), SDL_free);
             if (!code)
+            {
                 throw sdl_error("Load " + path);
+            }
 
             info.code = static_cast<const Uint8*>(code.get());
             info.stage = stage;
@@ -70,7 +73,9 @@ namespace Physix::Render
             info.num_samplers = samplers;
             SDL_GPUShader* shader = SDL_CreateGPUShader(device, &info);
             if (!shader)
+            {
                 throw sdl_error("Create shader " + path);
+            }
             return shader;
         }
 
@@ -109,7 +114,9 @@ namespace Physix::Render
             info.target_info.num_color_targets = 1;
             SDL_GPUGraphicsPipeline* pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
             if (!pipeline)
+            {
                 throw sdl_error(std::string("Create pipeline for ") + fragment_name);
+            }
             return pipeline;
         }
     }
@@ -117,7 +124,9 @@ namespace Physix::Render
     std::optional<Camera2D> fit_camera(std::span<const Disc> discs, int width, int height)
     {
         if (discs.empty() || width <= 0 || height <= 0)
+        {
             return std::nullopt;
+        }
 
         double left = discs.front().x;
         double right = left;
@@ -133,7 +142,9 @@ namespace Physix::Render
         const double span_x = right - left;
         const double span_y = top - bottom;
         if (!std::isfinite(span_x) || !std::isfinite(span_y))
+        {
             return std::nullopt;
+        }
         const double normalized_span = std::max(span_x / width, span_y / height);
         const double zoom = normalized_span > 0.0 ? 0.8 / normalized_span : 1.0;
         return Camera2D {left + span_x / 2.0, bottom + span_y / 2.0, zoom};
@@ -145,13 +156,17 @@ namespace Physix::Render
         device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_SPIRV |
                                       SDL_GPU_SHADERFORMAT_DXIL, false, nullptr);
         if (!device_)
+        {
             throw sdl_error("Create GPU device");
+        }
 
         try
         {
             claimed_ = SDL_ClaimWindowForGPUDevice(device_, &window_);
             if (!claimed_)
+            {
                 throw sdl_error("Claim GPU window");
+            }
 
             pipeline_ = make_pipeline(device_, shader_directory_, SDL_GetGPUSwapchainTextureFormat(device_, &window_),
                                       "disc.vert", "disc.frag", false, false);
@@ -179,18 +194,24 @@ namespace Physix::Render
         SDL_ReleaseGPUSampler(device_, surface_sampler_);
         SDL_ReleaseGPUTexture(device_, field_);
         if (claimed_)
+        {
             SDL_ReleaseWindowFromGPUDevice(device_, &window_);
+        }
         SDL_DestroyGPUDevice(device_);
     }
 
     void DiscRenderer::reserve(std::size_t count)
     {
         if (count <= capacity_)
+        {
             return;
+        }
 
         constexpr std::size_t limit = std::numeric_limits<Uint32>::max() / sizeof(GpuDisc);
         if (count > limit)
+        {
             throw std::length_error("Too many discs for a single GPU buffer");
+        }
 
         const std::size_t capacity = std::min(std::bit_ceil(count), limit);
         const auto bytes = static_cast<Uint32>(capacity * sizeof(GpuDisc));
@@ -199,7 +220,9 @@ namespace Physix::Render
         buffer_info.size = bytes;
         SDL_GPUBuffer* buffer = SDL_CreateGPUBuffer(device_, &buffer_info);
         if (!buffer)
+        {
             throw sdl_error("Allocate disc buffer");
+        }
 
         SDL_GPUTransferBufferCreateInfo transfer_info {};
         transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
@@ -222,18 +245,26 @@ namespace Physix::Render
     void DiscRenderer::initialize_surface()
     {
         if (surface_sampler_)
+        {
             return;
+        }
         if (!SDL_GPUTextureSupportsFormat(device_, field_format, SDL_GPU_TEXTURETYPE_2D, field_usage))
+        {
             throw std::runtime_error("Smooth surfaces require an R16_FLOAT texture render target");
+        }
 
         // Keep each successful allocation reusable if a later allocation fails.
         if (!field_pipeline_)
+        {
             field_pipeline_ = make_pipeline(device_, shader_directory_, field_format,
                                             "disc.vert", "field.frag", false, true);
+        }
         if (!surface_pipeline_)
+        {
             surface_pipeline_ = make_pipeline(device_, shader_directory_,
                                               SDL_GetGPUSwapchainTextureFormat(device_, &window_),
                                               "surface.vert", "surface.frag", true, false, 1);
+        }
 
         SDL_GPUSamplerCreateInfo info {};
         info.min_filter = SDL_GPU_FILTER_LINEAR;
@@ -243,7 +274,9 @@ namespace Physix::Render
         info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
         surface_sampler_ = SDL_CreateGPUSampler(device_, &info);
         if (!surface_sampler_)
+        {
             throw sdl_error("Create surface sampler");
+        }
     }
 
     void DiscRenderer::resize_surface(std::uint32_t width, std::uint32_t height)
@@ -252,7 +285,9 @@ namespace Physix::Render
         width = width / 2 + width % 2;
         height = height / 2 + height % 2;
         if (field_ && width == field_width_ && height == field_height_)
+        {
             return;
+        }
 
         SDL_GPUTextureCreateInfo info {};
         info.type = SDL_GPU_TEXTURETYPE_2D;
@@ -264,7 +299,9 @@ namespace Physix::Render
         info.num_levels = 1;
         SDL_GPUTexture* field = SDL_CreateGPUTexture(device_, &info);
         if (!field)
+        {
             throw sdl_error("Allocate particle field");
+        }
         SDL_ReleaseGPUTexture(device_, field_);
         field_ = field;
         field_width_ = width;
@@ -281,10 +318,14 @@ namespace Physix::Render
                                     const SurfaceStyle& surface, std::array<float, 4> background,
                                     std::span<const Disc> markers, const FrameOverlay* overlay)
     {
-        if (!std::isfinite(surface.threshold) || surface.threshold <= 0.0f)
+        if (!math::positive_finite(surface.threshold))
+        {
             throw std::invalid_argument("Particle surface requires a positive finite threshold");
+        }
         if (!particles.empty())
+        {
             initialize_surface();
+        }
         draw_frame(particles, markers, camera, &surface, background, overlay);
     }
 
@@ -294,11 +335,15 @@ namespace Physix::Render
     {
         if (!(camera.zoom > 0.0) || !std::isfinite(camera.zoom) ||
             !std::isfinite(camera.x) || !std::isfinite(camera.y))
+        {
             throw std::invalid_argument("Camera requires a finite center and positive finite zoom");
+        }
 
         if (grid_visible_ && !grid_pipeline_)
+        {
             grid_pipeline_ = make_pipeline(device_, shader_directory_, SDL_GetGPUSwapchainTextureFormat(device_, &window_),
                                            "surface.vert", "grid.frag", true, false);
+        }
 
         const std::size_t count = particles.size() + markers.size();
         reserve(count);
@@ -306,7 +351,9 @@ namespace Physix::Render
         {
             auto* destination = static_cast<std::byte*>(SDL_MapGPUTransferBuffer(device_, transfer_, true));
             if (!destination)
+            {
                 throw sdl_error("Map disc transfer buffer");
+            }
 
             const auto write = [&](std::span<const Disc> discs) {
                 for (const Disc& disc : discs)
@@ -328,12 +375,16 @@ namespace Physix::Render
 
         SDL_GPUCommandBuffer* command = SDL_AcquireGPUCommandBuffer(device_);
         if (!command)
+        {
             throw sdl_error("Acquire GPU command buffer");
+        }
 
         try
         {
             if (overlay && overlay->prepare)
+            {
                 overlay->prepare(command);
+            }
         }
         catch (...)
         {
@@ -444,7 +495,9 @@ namespace Physix::Render
                 SDL_DrawGPUPrimitives(render, 3, 1, 0, 0);
             }
             if (!markers.empty())
+            {
                 draw_discs(render, pipeline_, markers.size(), particles.size());
+            }
             if (overlay && overlay->draw)
             {
                 try
@@ -462,6 +515,8 @@ namespace Physix::Render
         }
 
         if (!SDL_SubmitGPUCommandBuffer(command))
+        {
             throw sdl_error("Submit GPU frame");
+        }
     }
 }

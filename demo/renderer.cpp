@@ -17,8 +17,10 @@
 
 namespace
 {
+    namespace render = Physix::Render;
+
     using Vec3 = std::array<double, 3>;
-    using Physix::Render::Disc;
+    using render::Disc;
 
     constexpr double timestep = 0.04;
 
@@ -96,11 +98,15 @@ namespace
                     const double accretion_limit = 2.9 * primary.radius;
                     if (parcel.mass <= std::max(largest, initial_parcel_mass) ||
                         distance_squared <= accretion_limit * accretion_limit)
+                    {
                         continue;
+                    }
                     const double escape_squared = 2.0 * gravity * (primary.mass + parcel.mass) /
                         std::sqrt(distance_squared + softening * softening);
                     if (separation_squared(parcel.velocity, primary.velocity) < escape_squared)
+                    {
                         largest = parcel.mass;
+                    }
                 }
                 return largest;
             }
@@ -112,14 +118,18 @@ namespace
                 {
                     auto& first = parcels_[i];
                     if (first.mass == 0.0)
+                    {
                         continue;
+                    }
                     for (std::size_t j = i + 1; j < parcels_.size(); ++j)
                     {
                         auto& second = parcels_[j];
                         const double contact = first.radius + second.radius;
                         const double distance_squared = separation_squared(first.position, second.position);
                         if (second.mass == 0.0 || distance_squared > contact * contact)
+                        {
                             continue;
+                        }
 
                         const double mass = first.mass + second.mass;
                         if (i != 0)
@@ -131,7 +141,9 @@ namespace
                                 std::sqrt(distance_squared + softening * softening);
                             if (orbit_radius < 2.9 * primary.radius || contact > hill_radius ||
                                 separation_squared(first.velocity, second.velocity) > escape_squared)
+                            {
                                 continue;
+                            }
                         }
 
                         // A perfectly inelastic merge conserves mass and linear momentum.
@@ -181,7 +193,7 @@ namespace
         std::vector<Disc> debris(simulation.parcels().size() - 1);
         std::array<Disc, 1> primary {Disc {.color = {0.28f, 0.47f, 0.85f, 1.0f}}};
         update_view(simulation, debris, primary.front());
-        Physix::Render::RenderApp app;
+        render::RenderApp app;
         const auto window = app.open_surface_window("Physix | Moon formation", debris,
             {.surface = {.threshold = 0.18f, .color = {0.94f, 0.67f, 0.33f, 1.0f}}, .markers = primary});
 

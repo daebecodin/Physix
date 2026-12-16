@@ -4,6 +4,7 @@
  */
 #pragma once
 #include "integrators/integrator.h"
+#include "math/numerical.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -162,8 +163,8 @@ namespace math
             : tableau_(tableau), tolerances_(tolerances)
         {
             const auto& [atol, rtol] = tolerances_;
-            if (!std::isfinite(atol) || atol <= 0.0 ||
-                !std::isfinite(rtol) || rtol < 0.0)
+            if (!math::positive_finite(atol) ||
+                !math::nonnegative_finite(rtol))
             {
                 throw std::invalid_argument("Embedded RK needs finite atol > 0 and rtol >= 0.");
             }
@@ -224,14 +225,20 @@ namespace math
         StepResult advance(std::span<double> state, const ComputeDerivative& evaluate,
                            double dt, const SplitDerivatives& constraints) const
         {
-            if (!std::isfinite(dt) || dt <= 0.0)
+            if (!math::positive_finite(dt))
+            {
                 throw std::invalid_argument("Embedded RK needs a finite positive timestep.");
+            }
             if (constraints.state_is_valid && !constraints.state_is_valid(state))
+            {
                 throw std::invalid_argument("Embedded RK requires a physically valid starting state.");
+            }
 
             std::array<std::vector<double>, Stages> slopes;
             for (auto& slope : slopes)
+            {
                 slope.resize(state.size());
+            }
 
             std::vector<double> trial(state.size());
             std::vector<double> high(state.size());
@@ -278,7 +285,9 @@ namespace math
         static double smaller_timestep(double current, double next)
         {
             if (next <= 0.0 || next >= current)
+            {
                 throw std::runtime_error("Embedded RK cannot shrink the timestep.");
+            }
             return next;
         }
 
@@ -293,18 +302,24 @@ namespace math
                                    std::span<double> trial, double h, double weight) const
         {
             if (weight == 0.0)
+            {
                 return;
+            }
 
             const double scale = h * weight;
             if (std::isfinite(scale) && scale != 0.0)
             {
                 for (std::size_t i = 0; i < derivative.size(); ++i)
+                {
                     trial[i] += scale * derivative[i];
+                }
             }
             else
             {
                 for (std::size_t i = 0; i < derivative.size(); ++i)
+                {
                     trial[i] += h * (weight * derivative[i]);
+                }
             }
         }
 
@@ -318,7 +333,9 @@ namespace math
             const bool all_finite = std::all_of(values.begin(), values.end(),
                                                [](double value) { return std::isfinite(value); });
             if (!all_finite)
+            {
                 throw std::runtime_error("Embedded RK produced a nonfinite trial.");
+            }
         }
 
         /**
@@ -346,7 +363,9 @@ namespace math
 
                 // Reject invalid trial energies before a solver tries to compute the gas pressure.
                 if (constraints.state_is_valid && !constraints.state_is_valid(trial))
+                {
                     return 0.5 * h;
+                }
 
                 check_finite(trial);
                 evaluate(trial, slopes[i]);
@@ -356,10 +375,14 @@ namespace math
                 {
                     const double stage_limit = constraints.timestep_limit();
                     if (!(stage_limit > 0.0))
+                    {
                         throw std::runtime_error("Embedded RK received an invalid physics timestep limit.");
+                    }
                     limit = std::min(limit, stage_limit);
                     if (limit < h)
+                    {
                         return limit;
+                    }
                 }
             }
             return limit;
@@ -408,7 +431,9 @@ namespace math
                 const double scale = atol + rtol * magnitude;
                 const double component_error = std::abs(high[i] - low[i]) / scale;
                 if (!std::isfinite(scale) || !std::isfinite(component_error))
+                {
                     throw std::runtime_error("Embedded RK produced a nonfinite error estimate.");
+                }
 
                 error = std::max(error, component_error);
             }

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 #include "gravity_solver.h"
+#include "math/numerical.h"
 #include "debris.h"
 #include "plot/position_plot.h"
 #include "constants/solar_system_constants.h"
@@ -407,7 +408,9 @@ class System<Real>::Builder
         System build() const
         {
             if (!draft_.gas_.empty() && !draft_.sph_solver_)
+            {
                 throw std::logic_error("A system with gas requires an SPH solver");
+            }
             return draft_;
         }
 
@@ -430,17 +433,23 @@ inline System<Real>::System(Real G, Real C)
 inline math::StepResult System<Real>::step(Real dt, const math::Integrator& integrator)
 {
     if (gas_.empty())
+    {
         return step_batch(dt, integrator, nullptr);
+    }
     if (!sph_solver_)
+    {
         throw std::logic_error("Gas particles require an SPH solver.");
+    }
     return step(dt, integrator, *sph_solver_);
 }
 
 template <class Real>
 inline math::StepResult System<Real>::step(Real dt, const math::Integrator& integrator, const sph::Solver& solver)
 {
-    if (!gas_.empty() && (!std::isfinite(dt) || dt <= 0))
+    if (!gas_.empty() && !math::positive_finite(dt))
+    {
         throw std::invalid_argument("An SPH timestep must be finite and positive.");
+    }
 
     return step_batch(dt, integrator, &solver);
 }
@@ -448,16 +457,20 @@ inline math::StepResult System<Real>::step(Real dt, const math::Integrator& inte
     template <class Real>
 inline void System<Real>::set_gravity(Real gravity)
 {
-    if (!std::isfinite(gravity) || gravity < 0)
+    if (!math::nonnegative_finite(gravity))
+    {
         throw std::invalid_argument("Invalid gravity");
+    }
     G_ = gravity;
 }
 
 template <class Real>
 inline void System<Real>::set_speed_of_light(Real speed)
 {
-    if (!std::isfinite(speed) || speed < 0)
+    if (!math::nonnegative_finite(speed))
+    {
         throw std::invalid_argument("Speed of light must be finite and nonnegative.");
+    }
     C_ = speed;
 }
 
@@ -476,8 +489,10 @@ inline GravitySolver System<Real>::gravity_solver() const
 template <class Real>
 inline void System<Real>::set_barnes_hut_opening_angle(double opening_angle)
 {
-    if (!std::isfinite(opening_angle) || opening_angle < 0.0)
+    if (!math::nonnegative_finite(opening_angle))
+    {
         throw std::invalid_argument("Barnes–Hut opening angle must be finite and nonnegative.");
+    }
 
     barnes_hut_opening_angle_ = opening_angle;
 }
@@ -506,7 +521,9 @@ inline ParticleId System<Real>::add_debris(const ParticleInitialConditions& part
     const auto finite = [](double value) { return std::isfinite(value); };
     if (!finite(particle.mass) || particle.mass <= 0.0 || !finite(particle.radius) || particle.radius <= 0.0 ||
         !std::ranges::all_of(particle.position, finite) || !std::ranges::all_of(particle.velocity, finite))
+    {
         throw std::invalid_argument("Debris requires finite coordinates and positive mass and radius.");
+    }
 
     debris_slots_.push_back(size());
     try
@@ -525,16 +542,26 @@ inline bool System<Real>::erase(ParticleId id)
 {
     const auto slot = particles.erase(id);
     if (!slot)
+    {
         return false;
+    }
 
     std::erase_if(gas_, [&](const GasState& gas) { return gas.particle_slot == *slot; });
     for (auto& gas : gas_)
+    {
         if (gas.particle_slot > *slot)
+        {
             --gas.particle_slot;
+        }
+    }
     std::erase(debris_slots_, *slot);
     for (auto& debris_slot : debris_slots_)
+    {
         if (debris_slot > *slot)
+        {
             --debris_slot;
+        }
+    }
     return true;
 }
 
@@ -542,9 +569,11 @@ template <class Real>
 inline ParticleId System<Real>::add_gas(const GasInitialConditions& gas)
 {
     const auto& [particle, internal_energy, material] = gas;
-    if (!std::isfinite(particle.mass) || particle.mass <= 0.0 ||
-        !std::isfinite(internal_energy) || internal_energy < 0.0)
+    if (!math::positive_finite(particle.mass) ||
+        !math::nonnegative_finite(internal_energy))
+    {
         throw std::invalid_argument("Gas requires finite positive mass and finite nonnegative internal energy.");
+    }
 
     // ParticleBatch appends the body at its current size. The gas vector has its own order.
     gas_.push_back({size(), material, internal_energy});
@@ -566,11 +595,17 @@ inline void System<Real>::set_particle_state(ParticleId id, const std::array<dou
     const auto finite = [](double value) { return std::isfinite(value); };
     if (!finite(mass) || mass < 0.0 || !finite(radius) || radius < 0.0 ||
         !std::ranges::all_of(position, finite) || !std::ranges::all_of(velocity, finite))
+    {
         throw std::invalid_argument("Particle state needs finite coordinates and nonnegative mass and radius.");
+    }
     if (mass == 0.0 && is_gas(id))
+    {
         throw std::invalid_argument("Gas requires positive mass.");
+    }
     if ((mass == 0.0 || radius == 0.0) && is_debris(id))
+    {
         throw std::invalid_argument("Debris requires positive mass and radius.");
+    }
     particles.setState(id, position, velocity, mass, radius);
 }
 
@@ -639,7 +674,9 @@ double System<Real>::total_energy() const
     const auto masses = particles.masses();
     // Stored gas energy is per unit mass. Multiply by the mass of its mechanical body.
     for (const auto& gas : gas_)
+    {
         energy += masses[gas.particle_slot] * gas.internal_energy;
+    }
     return energy;
 }
 
@@ -709,7 +746,9 @@ inline std::vector<double> System<Real>::pack_state() const
 
     // Energy index i refers to gas record i. Its body can be at a different particle slot.
     for (std::size_t i = 0; i < gas_.size(); ++i)
+    {
         state[energy_offset + i] = gas_[i].internal_energy;
+    }
 
     return state;
 }
@@ -742,9 +781,13 @@ template <class Real>
 inline sph::GasSnapshot System<Real>::sample_gas() const
 {
     if (gas_.empty())
+    {
         return {.time = static_cast<double>(t_), .particles = {}};
+    }
     if (!sph_solver_)
+    {
         throw std::logic_error("Sampling gas requires an SPH solver.");
+    }
     return sample_gas(*sph_solver_);
 }
 
@@ -752,7 +795,9 @@ template <class Real>
 inline sph::GasSnapshot System<Real>::sample_gas(const sph::Solver& solver) const
 {
     if (gas_.empty())
+    {
         return {.time = static_cast<double>(t_), .particles = {}};
+    }
 
     // Use the committed vector so the diagnostic describes the current clock time.
     const auto state = pack_state();
@@ -797,7 +842,9 @@ inline double System<Real>::evaluate_sph_derivatives(const sph::Solver& solver,
     // Reconstruct density and pressure, then evaluate the hydro rates at those trial values.
     const auto hydro = solver.evaluate(trial_gas);
     if (hydro.particles.size() != gas_.size())
+    {
         throw std::logic_error("SPH solver must return one result per gas particle.");
+    }
 
     // Add pressure and viscosity to dv/dt, then write du/dt into the gas energy block.
     const auto xyz_size = 3 * size();
@@ -838,7 +885,9 @@ inline math::StepResult System<Real>::integrate_packed_state(std::span<double> s
                                           barnes_hut_opening_angle_, gravity_softening_);
     };
     if (gas_.empty())
+    {
         return integrator.step(state, evaluate_gravity, dt);
+    }
 
     std::vector<sph::SphParticle> trial_gas(gas_.size());
     double hydro_limit = std::numeric_limits<double>::infinity();
@@ -873,13 +922,12 @@ inline math::StepResult System<Real>::integrate_packed_state(std::span<double> s
 template <class Real>
 inline std::vector<Physix::Debris::ContactParticle> System<Real>::resolve_debris(std::span<double> state) const
 {
-    using Physix::Debris::ContactParticle;
-    using Physix::Debris::Kind;
+    namespace debris = Physix::Debris;
     const auto count = size();
     const auto xyz_size = 3 * count;
     const auto x = particles.x(), y = particles.y(), z = particles.z();
     const auto masses = particles.masses(), radii = particles.radii();
-    std::vector<ContactParticle> contacts;
+    std::vector<debris::ContactParticle> contacts;
     contacts.reserve(count);
     for (std::size_t i = 0; i < count; ++i)
     {
@@ -889,10 +937,14 @@ inline std::vector<Physix::Debris::ContactParticle> System<Real>::resolve_debris
                             {state[vel], state[vel + 1], state[vel + 2]}, masses[i], radii[i]});
     }
     for (const auto slot : debris_slots_)
-        contacts[slot].kind = Kind::Debris;
+    {
+        contacts[slot].kind = debris::Kind::Debris;
+    }
     for (const auto& gas : gas_)
-        contacts[gas.particle_slot].kind = Kind::Gas;
-    Physix::Debris::resolve_contacts(contacts);
+    {
+        contacts[gas.particle_slot].kind = debris::Kind::Gas;
+    }
+    debris::resolve_contacts(contacts);
 
     const auto finite = [](double value) { return std::isfinite(value); };
     for (std::size_t i = 0; i < count; ++i)
@@ -900,7 +952,9 @@ inline std::vector<Physix::Debris::ContactParticle> System<Real>::resolve_debris
         const auto& contact = contacts[i];
         if (!finite(contact.mass) || !finite(contact.radius) || !std::ranges::all_of(contact.position, finite) ||
             !std::ranges::all_of(contact.velocity, finite))
+        {
             throw std::domain_error("Resolved debris state must be finite.");
+        }
         std::ranges::copy(contact.position, state.subspan(3 * i).begin());
         std::ranges::copy(contact.velocity, state.subspan(xyz_size + 3 * i).begin());
     }
@@ -910,6 +964,7 @@ inline std::vector<Physix::Debris::ContactParticle> System<Real>::resolve_debris
 template <class Real>
 inline math::StepResult System<Real>::step_batch(Real dt, const math::Integrator& integrator, const sph::Solver* solver)
 {
+    namespace debris = Physix::Debris;
     const auto xyz_size = 3 * size();
     const auto mechanical_size = 2 * xyz_size;
     auto state = pack_state();
@@ -919,14 +974,20 @@ inline math::StepResult System<Real>::step_batch(Real dt, const math::Integrator
     const Real next_time = new_time(t_, result.dt_used);
     if (next_time == t_ || !std::isfinite(next_time) ||
         ((!gas_.empty() || !debris_slots_.empty()) && next_time < t_))
+    {
         throw std::invalid_argument("new_time invalid");
+    }
 
     if (!gas_.empty() && !valid_gas_state(updated, mechanical_size))
+    {
         throw std::domain_error("Accepted SPH state must be finite with nonnegative internal energy.");
+    }
     if (gas_.empty() && !std::ranges::all_of(updated, [](double value) { return std::isfinite(value); }))
+    {
         throw std::domain_error("Accepted particle state must be finite.");
+    }
 
-    std::vector<Physix::Debris::ContactParticle> contacts;
+    std::vector<debris::ContactParticle> contacts;
     std::vector<ParticleId> ids;
     if (!debris_slots_.empty())
     {
@@ -937,18 +998,26 @@ inline math::StepResult System<Real>::step_batch(Real dt, const math::Integrator
     // Validate the integrated and resolved state before committing to the batch.
     particles.setState(updated.first(xyz_size), updated.subspan(xyz_size, xyz_size));
     for (std::size_t i = 0; i < gas_.size(); ++i)
+    {
         gas_[i].internal_energy = updated_energy[i];
+    }
 
     const auto masses = particles.masses(), radii = particles.radii();
     for (std::size_t i = 0; i < contacts.size(); ++i)
     {
         const auto& contact = contacts[i];
-        if (contact.kind == Physix::Debris::Kind::Solid && (contact.mass != masses[i] || contact.radius != radii[i]))
+        if (contact.kind == debris::Kind::Solid && (contact.mass != masses[i] || contact.radius != radii[i]))
+        {
             particles.setState(ids[i], contact.position, contact.velocity, contact.mass, contact.radius);
+        }
     }
     for (std::size_t i = 0; i < contacts.size(); ++i)
-        if (contacts[i].kind == Physix::Debris::Kind::Debris && contacts[i].mass == 0.0)
+    {
+        if (contacts[i].kind == debris::Kind::Debris && contacts[i].mass == 0.0)
+        {
             erase(ids[i]);
+        }
+    }
 
     t_ = next_time;
 

@@ -12,6 +12,7 @@
 int main()
 {
     namespace demo = Physix::Demo;
+    namespace plot = Physix::Plot;
     const auto& preset = demo::preset_info(Preset::AsteroidBelt);
     const auto system = demo::build_preset(preset.id);
     const math::LeapfrogIntegrator leapfrog;
@@ -27,9 +28,9 @@ int main()
     });
 
     // The initial image is frame zero of the same plot that plays the other frames.
-    Physix::Plot::animate(history, {
+    plot::animate(history, {
         .plot = {
-            .dimension = Physix::Plot::Dimension::ThreeD,
+            .dimension = plot::Dimension::ThreeD,
             .title = preset.name,
             .x_label = "x (AU)",
             .y_label = "y (AU)",

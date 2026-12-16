@@ -4,6 +4,7 @@
  */
 
 #include "orbit/circular_belt.h"
+#include "math/numerical.h"
 
 #include <algorithm>
 #include <cmath>
@@ -33,12 +34,14 @@ namespace orbit
         {
             const auto& primary = params.primary;
             // Check the squared bounds so the sampling range remains distinct and representable.
-            if (!std::isfinite(mu) || mu <= 0.0 || params.G <= 0.0 || primary.mass <= 0.0 ||
-                !std::isfinite(params.C) || params.C < 0.0 || !std::isfinite(primary.radius) || primary.radius < 0.0 ||
+            if (!math::positive_finite(mu) || params.G <= 0.0 || primary.mass <= 0.0 ||
+                !math::nonnegative_finite(params.C, primary.radius) ||
                 !finite_coordinates(primary.position) || !finite_coordinates(primary.velocity) ||
                 params.inner_radius <= 0.0 || params.outer_radius <= params.inner_radius || inner_squared == 0.0 ||
                 !std::isfinite(outer_squared) || !(outer_squared > inner_squared))
+            {
                 throw std::invalid_argument("Circular belt requires a finite primary, positive gravity, and increasing radii.");
+            }
         }
 
         /**
@@ -69,7 +72,9 @@ namespace orbit
             };
             if (!finite_coordinates(tracer.position) || !finite_coordinates(tracer.velocity) ||
                 tracer.position == primary.position)
+            {
                 throw std::invalid_argument("Circular tracer state is outside the representable range.");
+            }
 
             return tracer;
         }

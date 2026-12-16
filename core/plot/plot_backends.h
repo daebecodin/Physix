@@ -9,7 +9,9 @@ namespace Physix::Plot::detail
     constexpr Backend resolve_backend(Backend backend)
     {
         if (backend != Backend::Default)
+        {
             return backend;
+        }
 #ifdef PHYSIX_HAS_IMPLOT3D
         return Backend::ImPlot3D;
 #else

@@ -27,7 +27,9 @@ namespace Physix::Plot::detail
         axes->xlim(limits[0]);
         axes->ylim(limits[1]);
         if (three_dimensional)
+        {
             axes->zlim(limits[2]);
+        }
 
         // Draw the initial state immediately, then advance the same scatter plot without an input pause.
         display_figure(figure, snapshots.size() == 1);
@@ -40,7 +42,9 @@ namespace Physix::Plot::detail
             points->x_data(frame_x);
             points->y_data(frame_y);
             if (three_dimensional)
+            {
                 points->z_data(frame_z);
+            }
 
             // Schedule against the first frame so render time does not accumulate between frames.
             const double fraction = (times[frame] - times.front()) / simulation_duration;

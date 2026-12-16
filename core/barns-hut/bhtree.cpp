@@ -4,6 +4,7 @@
  */
 
 #include "bhtree.h"
+#include "math/numerical.h"
 #include "math/gravity_detail.h"
 
 #include <algorithm>
@@ -120,7 +121,9 @@ namespace math
                 for (std::size_t axis = 0; axis < dimensions; ++axis)
                 {
                     if (std::abs(position[axis] - center[axis]) > halfWidth)
+                    {
                         return false;
+                    }
                 }
                 return true;
             }
@@ -144,11 +147,15 @@ namespace math
             {
                 const double totalMass = mass + sourceMass;
                 if (!std::isfinite(totalMass))
+                {
                     throw std::overflow_error("Barnes–Hut source mass overflow.");
+                }
 
                 const double weight = sourceMass / totalMass;
                 for (std::size_t axis = 0; axis < dimensions; ++axis)
+                {
                     center[axis] = std::lerp(center[axis], sourceCenter[axis], weight);
+                }
 
                 mass = totalMass;
             }
@@ -202,18 +209,26 @@ namespace math
             {
                 const auto position = positionAt(positions_, index);
                 if (!std::ranges::all_of(position, [](double value) { return std::isfinite(value); }))
+                {
                     throw std::invalid_argument("Barnes–Hut positions must be finite.");
+                }
 
                 const double mass = masses_[index];
-                if (!std::isfinite(mass) || mass < 0.0)
+                if (!math::nonnegative_finite(mass))
+                {
                     throw std::invalid_argument("Barnes–Hut masses must be finite and nonnegative.");
+                }
 
                 if (mass > 0.0)
+                {
                     sources_.push_back(index);
+                }
             }
 
             if (!sources_.empty())
+            {
                 root_ = buildNode(enclosingCube(boundsOf(positions_, sources_)), sources_, 0);
+            }
         }
 
         /** @brief Encloses the source bounds in a cube for octant partitioning. */
@@ -238,7 +253,9 @@ namespace math
             for (std::size_t axis = 0; axis < dimensions; ++axis)
             {
                 if (position[axis] >= center[axis])
+                {
                     octant |= 1 << axis;
+                }
             }
             return octant;
         }
@@ -256,7 +273,9 @@ namespace math
                 {
                     const auto group = octants[octant];
                     if (group.empty())
+                    {
                         continue;
+                    }
 
                     const auto upper = std::ranges::partition(group, [&](std::size_t index)
                     {
@@ -283,7 +302,9 @@ namespace math
             {
                 node->sources = sources;
                 for (const auto index : sources)
+                {
                     node->distribution.add(masses_[index], positionAt(positions_, index));
+                }
                 return node;
             }
 
@@ -291,7 +312,9 @@ namespace math
             for (std::size_t octant = 0; octant < octantCount; ++octant)
             {
                 if (octants[octant].empty())
+                {
                     continue;
+                }
 
                 auto child = buildNode(cube.child(octant), octants[octant], depth + 1);
                 const auto& [mass, center] = child->distribution;
@@ -316,7 +339,9 @@ namespace math
         {
             const auto value = pointMassAcceleration(target, source, G_ * sourceMass, softeningSquared_);
             for (std::size_t axis = 0; axis < dimensions; ++axis)
+            {
                 acceleration[axis] += value[axis];
+            }
         }
 
         /** @brief Uses direct gravity in leaves and opens cells containing the target. */
@@ -329,7 +354,9 @@ namespace math
                 for (const auto sourceIndex : node.sources)
                 {
                     if (sourceIndex != targetIndex)
+                    {
                         addAcceleration(target, positionAt(positions_, sourceIndex), masses_[sourceIndex], acceleration);
+                    }
                 }
                 return;
             }
@@ -345,7 +372,9 @@ namespace math
             for (std::size_t octant = 0; octant < octantCount; ++octant)
             {
                 if (!node.children[octant])
+                {
                     continue;
+                }
 
                 const auto childLocation = location == TargetLocation::Inside && octant == targetOctant
                     ? TargetLocation::Inside : TargetLocation::Outside;
@@ -400,7 +429,9 @@ namespace math
             for (std::size_t octant = 0; octant < octantCount; ++octant)
             {
                 if (octants[octant].empty())
+                {
                     continue;
+                }
 
                 auto child = buildRadiusNode(positions, cube.child(octant), octants[octant], depth + 1);
                 node->bounds.include(child->bounds);
@@ -421,7 +452,9 @@ namespace math
                                  const Position& center, double radius, std::vector<std::size_t>& matches)
         {
             if (!node.bounds.reaches(center, radius))
+            {
                 return;
+            }
 
             // A box intersection only makes the points candidates. Test each leaf distance.
             const auto& [cx, cy, cz] = center;
@@ -429,13 +462,17 @@ namespace math
             {
                 const auto [x, y, z] = positionAt(positions, index);
                 if (std::hypot(x - cx, y - cy, z - cz) < radius)
+                {
                     matches.push_back(index);
+                }
             }
 
             for (const auto& child : node.children)
             {
                 if (child)
+                {
                     collectWithinRadius(*child, positions, center, radius, matches);
+                }
             }
         }
     }
@@ -449,7 +486,9 @@ namespace math
             // Index all positions. Callers can supply gas positions alone for an SPH query.
             std::iota(sources.begin(), sources.end(), std::size_t{0});
             if (!sources.empty())
+            {
                 root = buildRadiusNode(positions, enclosingCube(boundsOf(positions, sources)), sources, 0);
+            }
         }
 
         std::vector<double> positions;
@@ -461,7 +500,9 @@ namespace math
     {
         if (positions.size() % dimensions != 0 ||
             !std::ranges::all_of(positions, [](double value) { return std::isfinite(value); }))
+        {
             throw std::invalid_argument("Octree positions must be finite XYZ triples.");
+        }
 
         index_ = std::make_unique<Index>(positions);
     }
@@ -478,14 +519,18 @@ namespace math
     void Octree::query_radius(const std::array<double, 3>& center, double radius,
                               std::vector<std::size_t>& matches) const
     {
-        if (!std::isfinite(radius) || radius < 0.0 ||
+        if (!math::nonnegative_finite(radius) ||
             !std::ranges::all_of(center, [](double coordinate) { return std::isfinite(coordinate); }))
+        {
             throw std::invalid_argument("Octree radius queries require a finite center and a finite nonnegative radius.");
+        }
 
         // Keep the allocation available for the next query.
         matches.clear();
         if (index_->root && radius > 0.0)
+        {
             collectWithinRadius(*index_->root, index_->positions, center, radius, matches);
+        }
     }
 
     void computeBarnesHutAccelerations(std::span<const double> positions,
@@ -495,13 +540,19 @@ namespace math
     {
         if (positions.size() % dimensions != 0 || masses.size() != positions.size() / dimensions ||
             accelerations.size() != positions.size())
+        {
             throw std::invalid_argument("Invalid Barnes–Hut buffer sizes.");
+        }
 
-        if (!std::isfinite(G) || G < 0.0)
+        if (!math::nonnegative_finite(G))
+        {
             throw std::invalid_argument("Barnes–Hut gravity must be finite and nonnegative.");
+        }
 
-        if (!std::isfinite(openingAngle) || openingAngle < 0.0)
+        if (!math::nonnegative_finite(openingAngle))
+        {
             throw std::invalid_argument("Barnes–Hut opening angle must be finite and nonnegative.");
+        }
 
         const double softeningSquared = checkedSofteningSquared(softening);
         const BarnesHutTree tree(positions, masses, G, openingAngle, softeningSquared);

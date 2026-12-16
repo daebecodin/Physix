@@ -5,6 +5,7 @@
 #pragma once
 
 #include "system.h"
+#include "math/numerical.h"
 #include "orbit/types.h"
 
 #include <algorithm>
@@ -60,7 +61,9 @@ inline PositionHistory record_position(const RecordParams& params)
         throw std::invalid_argument("Save interval must be greater than 0.");
     }
     if (end_time && (!std::isfinite(*end_time) || *end_time < system.time()))
+    {
         throw std::invalid_argument("End time must be finite and at or after the current system time.");
+    }
 
     PositionHistory history;
     // Save all measurements together so they share the same sample index.
@@ -71,7 +74,9 @@ inline PositionHistory record_position(const RecordParams& params)
         history.snapshots.push_back(system.snapshotPositions());
         history.angular_momenta.push_back(system.angular_momentum());
         if (orbit)
+        {
             history.orbits.push_back(system.orbital_elements(*orbit));
+        }
     };
 
     save_sample();
@@ -81,14 +86,18 @@ inline PositionHistory record_position(const RecordParams& params)
         double proposal = dt;
         if (end_time)
         {
-            if (!std::isfinite(dt) || dt <= 0.0)
+            if (!math::positive_finite(dt))
+            {
                 throw std::invalid_argument("Recording to an end time requires a finite positive timestep.");
+            }
 
             const double time = system.time();
             proposal = std::min(dt, *end_time - time);
             // The remaining duration can round up before it is added to the clock.
             if (time + proposal > *end_time)
+            {
                 proposal = std::nextafter(proposal, 0.0);
+            }
         }
 
         // Both paths record the same output. Gas runs also advance the internal energy of each gas particle.
@@ -97,7 +106,9 @@ inline PositionHistory record_position(const RecordParams& params)
         dt = result.dt_next;
 
         if ((step + 1) % save_every == 0 || (end_time && system.time() == *end_time))
+        {
             save_sample();
+        }
     }
 
     return history;

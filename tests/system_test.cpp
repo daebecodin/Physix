@@ -26,13 +26,17 @@
 #include "system.h"
 
 using namespace std;
+namespace initial = Physix::InitialConditions;
+
 
 /** @brief Checks that System dispatches gravity and applies the opening angle. */
 static void test_gravity_solver_selection()
 {
     System<double> direct(1.0, 0.0);
     for (int x = -4; x <= 4; ++x)
+    {
         direct.add({"Source", 1.0, 0.0, {static_cast<double>(x), 0.0, 0.0}, {}});
+    }
 
     constexpr double tracer_x = 80.0;
     direct.add({"Tracer", 0.0, 0.0, {tracer_x, 0.0, 0.0}, {}});
@@ -62,9 +66,15 @@ static void test_octree_radius_query()
 {
     std::vector<double> positions;
     for (int x = -2; x <= 2; ++x)
+    {
         for (int y = -2; y <= 2; ++y)
+        {
             for (int z = -2; z <= 2; ++z)
+            {
                 positions.insert(positions.end(), {double(x), double(y), double(z)});
+            }
+        }
+    }
     positions.insert(positions.end(), {0.0, 0.0, 0.0}); // Preserve both original indices for coincident points.
     const math::Octree tree(positions);
 
@@ -88,7 +98,9 @@ static void test_octree_radius_query()
         for (std::size_t offset = 0; offset < positions.size(); offset += 3)
         {
             if (std::hypot(positions[offset] - cx, positions[offset + 1] - cy, positions[offset + 2] - cz) < radius)
+            {
                 expected.push_back(offset / 3);
+            }
         }
         auto actual = tree.query_radius(center, radius);
         std::ranges::sort(actual);
@@ -139,14 +151,18 @@ static void test_sph_octree_neighbors()
         const auto& result = evaluation.particles[i];
         double reference_density = 0.0;
         for (const auto& neighbor : particles)
+        {
             reference_density += neighbor.mass * sph::kernel(std::abs(particle.position[0] - neighbor.position[0]), 1.0);
+        }
         assert(std::abs(result.density - reference_density) < 1e-13);
 
         const double force = particle.mass * result.acceleration[0];
         net_force += force;
         total_work += force * particle.velocity[0] + particle.mass * result.energy_rate;
         if (i >= isolated)
+        {
             assert(result.acceleration[0] == 0.0 && result.energy_rate == 0.0);
+        }
     }
 
     // Symmetric pair forces and their matching work conserve momentum and energy instantaneously.
@@ -164,11 +180,17 @@ static void test_adaptive_smoothing()
     {
         const double center = particles.empty() ? 0.0 : 8.0;
         for (int x = -1; x <= 1; ++x)
+        {
             for (int y = -1; y <= 1; ++y)
+            {
                 for (int z = -1; z <= 1; ++z)
+                {
                     particles.push_back({.position = {center + x * spacing, y * spacing, z * spacing},
                                          .velocity = {-0.1 * x, -0.1 * y, -0.1 * z},
                                          .mass = 1.0, .internal_energy = 0.5});
+                }
+            }
+        }
     }
     const auto outskirts = particles.size();
     particles.push_back({.position = {0.8, 0.0, 0.0}, .mass = 1.0, .internal_energy = 0.5});
@@ -196,7 +218,9 @@ static void test_adaptive_smoothing()
             const double distance = std::hypot(x - nx, y - ny, z - nz);
             expected_density += particles[j].mass * sph::kernel(distance, h);
             if (i == outskirts && distance < 2.0 * h && distance >= 2.0 * result.particles[j].smoothing_length)
+            {
                 has_one_sided_pair = true;
+            }
         }
         assert(std::abs(sample.density / expected_density - 1.0) < 1e-13);
         if (h > options.min_smoothing_length && h < options.max_smoothing_length)
@@ -216,7 +240,9 @@ static void test_adaptive_smoothing()
     assert(has_one_sided_pair);
     assert(std::abs(total_work) < 1e-11);
     for (const double component : net_force)
+    {
         assert(std::abs(component) < 1e-11);
+    }
 
     // Reversing gas order must preserve results, including pairs supported by only one particle.
     std::ranges::reverse(particles);
@@ -227,7 +253,9 @@ static void test_adaptive_smoothing()
         const auto& b = reversed.particles[particles.size() - 1 - i];
         assert(std::abs(a.energy_rate - b.energy_rate) < 1e-11);
         for (std::size_t axis = 0; axis < 3; ++axis)
+        {
             assert(std::abs(a.acceleration[axis] - b.acceleration[axis]) < 1e-11);
+        }
     }
 
     // Equal bounds reduce the adaptive equations and timestep to the fixed-h formulation.
@@ -242,7 +270,9 @@ static void test_adaptive_smoothing()
         assert(std::abs(a.density - b.density) < 1e-12);
         assert(std::abs(a.energy_rate - b.energy_rate) < 1e-11);
         for (std::size_t axis = 0; axis < 3; ++axis)
+        {
             assert(std::abs(a.acceleration[axis] - b.acceleration[axis]) < 1e-11);
+        }
     }
 
     const auto snapshot = sph::sample_gas(locked, particles, 0.0);
@@ -251,8 +281,10 @@ static void test_adaptive_smoothing()
     // Exercise the normal stepping and sampling entry points with variable h at each stage.
     System<double> system(0.001, 0.0);
     for (const auto& particle : particles)
+    {
         system.add_gas({.particle = {"Gas", particle.mass, 0.0, particle.position, particle.velocity},
                         .internal_energy = particle.internal_energy, .material = particle.material});
+    }
     const math::EmbeddedRKIntegrator rk(math::tab_DOPRI54, {1e-9, 1e-9});
     const auto step = system.step(1e-4, rk, solver);
     const auto accepted = system.sample_gas(solver);
@@ -366,8 +398,8 @@ static void test_system_gravity_softening()
 static void test_system_builder()
 {
     const System<double> default_system;
-    assert(default_system.gravity() == Physix::InitialConditions::G);
-    assert(default_system.speed_of_light() == Physix::InitialConditions::C);
+    assert(default_system.gravity() == initial::G);
+    assert(default_system.speed_of_light() == initial::C);
 
     System<double>::Builder builder;
     const auto defaults = builder.build();
@@ -493,7 +525,9 @@ static void test_sph_leapfrog_limits()
     const auto gravity_state = gravity_only.pack_state();
     const auto split_state = gravity_with_gas.pack_state();
     for (std::size_t i = 0; i < gravity_state.size(); ++i)
+    {
         assert(std::abs(gravity_state[i] - split_state[i]) < 1e-14);
+    }
     assert(split_state.back() == 0.5);
 
     System<double> gas(0.0, 0.0);
@@ -530,7 +564,9 @@ static void test_sph_leapfrog_coupled()
         auto system = initial;
         const double dt = end_time / steps;
         for (std::size_t i = 0; i < steps; ++i)
+        {
             system.step(dt, integrator, solver);
+        }
         return system;
     };
     const auto reference = advance(math::RK4Integrator{}, 512).pack_state();
@@ -539,7 +575,9 @@ static void test_sph_leapfrog_coupled()
         const auto state = system.pack_state();
         double largest_error = 0.0;
         for (std::size_t i = 0; i < state.size(); ++i)
+        {
             largest_error = std::max(largest_error, std::abs(state[i] - reference[i]));
+        }
         return largest_error;
     };
 
@@ -646,11 +684,15 @@ static void test_adaptive_sph_integrators()
         // Compare both methods at the accepted time, with much smaller steps for the reference.
         auto reference = initial;
         for (std::size_t i = 0; i < 32; ++i)
+        {
             reference.step(result.dt_used / 32.0, rk4, solver);
+        }
         const auto actual = system.pack_state();
         const auto expected = reference.pack_state();
         for (std::size_t i = 0; i < actual.size(); ++i)
+        {
             assert(std::abs(actual[i] - expected[i]) < 1e-8);
+        }
     }
 
     const auto history = record_position({
@@ -833,7 +875,7 @@ int main()
     assert(sun_earth.vx().size() == sun_earth.size());
     assert(sun_earth.vy().size() == sun_earth.size());
     assert(sun_earth.vz().size() == sun_earth.size());
-    const auto& [earth_vx, earth_vy, earth_vz] = Physix::InitialConditions::Earth.velocity;
+    const auto& [earth_vx, earth_vy, earth_vz] = initial::Earth.velocity;
     assert(sun_earth.vx()[1] == earth_vx);
     assert(sun_earth.vy()[1] == earth_vy);
     assert(sun_earth.vz()[1] == earth_vz);
@@ -892,7 +934,9 @@ int main()
     assert(adaptive_history.times.size() > 3);
     assert(adaptive_history.times.front() == 0.0 && adaptive_history.times.back() == end_time);
     for (std::size_t i = 1; i < adaptive_history.times.size(); ++i)
+    {
         assert(adaptive_history.times[i] > adaptive_history.times[i - 1]);
+    }
 
     auto direct_orbit = orbit_start;
     const auto [dt_used, dt_next] = direct_orbit.step(end_time, dopri);

@@ -48,16 +48,22 @@ namespace Physix::Debris
             const double reach = a.radius + b.radius;
             const double distance_squared = dot(delta, delta);
             if (distance_squared >= reach * reach)
+            {
                 return;
+            }
 
             const double distance = std::sqrt(distance_squared);
             const Vector relative_velocity = b.velocity - a.velocity;
             const double relative_speed = std::sqrt(dot(relative_velocity, relative_velocity));
             Vector normal {1.0, 0.0, 0.0};
             if (distance > 0.0)
+            {
                 normal = delta * (1.0 / distance);
+            }
             else if (relative_speed > 0.0)
+            {
                 normal = relative_velocity * (-1.0 / relative_speed);
+            }
             const double total = a.mass + b.mass;
             const double a_fraction = a.mass / total, b_fraction = b.mass / total;
             const double penetration = reach - distance;
@@ -79,11 +85,15 @@ namespace Physix::Debris
         for (auto& particle : particles)
         {
             if (particle.kind != Kind::Debris)
+            {
                 continue;
+            }
             for (auto& solid : particles)
             {
                 if (solid.kind != Kind::Solid || solid.mass == 0.0 || solid.radius == 0.0)
+                {
                     continue;
+                }
                 // Check the relative segment so a fast particle can hit between accepted positions.
                 const Vector begin = particle.previous_position - solid.previous_position;
                 const Vector end = particle.position - solid.position;
@@ -104,10 +114,16 @@ namespace Physix::Debris
         {
             auto& a = particles[i];
             if (a.kind != Kind::Debris || a.mass == 0.0)
+            {
                 continue;
+            }
             for (auto& b : particles.subspan(i + 1))
+            {
                 if (b.kind == Kind::Debris && b.mass > 0.0)
+                {
                     bounce(a, b);
+                }
+            }
         }
     }
 
@@ -136,16 +152,22 @@ namespace Physix::Debris
                 const Vector delta = a.position - b.position;
                 const double distance_squared = dot(delta, delta);
                 if (distance_squared > link_distance * link_distance)
+                {
                     continue;
+                }
                 const double escape_squared = 2.0 * gravity * (a.mass + b.mass) /
                                               std::sqrt(distance_squared + softening * softening);
                 const Vector velocity = a.velocity - b.velocity;
                 if (dot(velocity, velocity) <= escape_squared)
+                {
                     parent[root(j)] = root(i);
+                }
             }
         }
         for (std::size_t i = 0; i < parent.size(); ++i)
+        {
             parent[i] = root(i);
+        }
         return parent;
     }
 }

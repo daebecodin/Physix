@@ -47,11 +47,15 @@ namespace integrator_benchmark_detail
             double initial_dt, std::size_t trials, const Advance& advance)
     {
         if (std::find(schemes.begin(), schemes.end(), nullptr) != schemes.end())
+        {
             throw std::invalid_argument("Benchmark needs non-null integrator pointers.");
+        }
 
         const double E0 = initial_system.total_energy();
         if (!std::isfinite(E0) || E0 == 0.0)
+        {
             throw std::invalid_argument("Initial energy must be finite and nonzero.");
+        }
 
         std::vector<IntegratorBenchmarkResult> results;
         results.reserve(schemes.size());
@@ -97,14 +101,18 @@ inline std::vector<IntegratorBenchmarkResult> benchmark_integrators(
         std::size_t steps,
         std::size_t trials = 5)
 {
-    if (schemes.empty() || !std::isfinite(dt) || dt <= 0.0 || steps == 0 || trials == 0)
+    if (schemes.empty() || !math::positive_finite(dt) || steps == 0 || trials == 0)
+    {
         throw std::invalid_argument("Benchmark needs schemes, a positive timestep, steps, and trials.");
+    }
 
     return integrator_benchmark_detail::measure_runs(initial_system, schemes, dt, trials,
         [dt, steps](System<double>& system, const math::Integrator& integrator)
         {
             for (std::size_t step = 0; step < steps; ++step)
+            {
                 system.step(dt, integrator);
+            }
         });
 }
 
@@ -124,7 +132,7 @@ inline std::vector<IntegratorBenchmarkResult> benchmark_integrators(
 {
     const auto [initial_dt, end_time] = until;
     if (schemes.empty() || trials == 0 ||
-        !std::isfinite(initial_dt) || initial_dt <= 0.0 ||
+        !math::positive_finite(initial_dt) ||
         !std::isfinite(end_time) || end_time <= initial_system.time())
     {
         throw std::invalid_argument("Benchmark needs schemes, trials, a positive initial timestep, and a later end time.");
@@ -136,18 +144,24 @@ inline std::vector<IntegratorBenchmarkResult> benchmark_integrators(
             double dt = initial_dt;
             while (system.time() < end_time)
             {
-                if (!std::isfinite(dt) || dt <= 0.0)
+                if (!math::positive_finite(dt))
+                {
                     throw std::runtime_error("Integrator proposed an invalid timestep.");
+                }
 
                 const double time = system.time();
                 double proposal = std::min(dt, end_time - time);
                 // The remaining duration can round up before it is added to the clock.
                 if (time + proposal > end_time)
+                {
                     proposal = std::nextafter(proposal, 0.0);
+                }
 
                 dt = system.step(proposal, integrator).dt_next;
                 if (system.time() <= time || system.time() > end_time)
+                {
                     throw std::runtime_error("Integrator advanced outside the requested time interval.");
+                }
             }
         });
 }

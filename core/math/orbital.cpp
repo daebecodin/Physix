@@ -12,6 +12,8 @@
 
 namespace math
 {
+    namespace gravity_constants = Physix::GravitationalForces;
+
     double delta(double d2, double d1)
     {
         return d2 - d1;
@@ -25,12 +27,12 @@ namespace math
     double accelerationMagnitude(double attractorMass, double distance)
     {
         return inverseSquareAcceleration(
-            Physix::GravitationalForces::UNIVERSAL_GRAVITY * attractorMass, distance * distance);
+            gravity_constants::UNIVERSAL_GRAVITY * attractorMass, distance * distance);
     }
 
     double circularOrbitSpeed(double attractorMass, double distance)
     {
-        return std::sqrt(Physix::GravitationalForces::UNIVERSAL_GRAVITY * attractorMass / distance);
+        return std::sqrt(gravity_constants::UNIVERSAL_GRAVITY * attractorMass / distance);
     }
 
     orbit::OrbitalElements compute_orbital_elements(const ParticleBatch& batch, double G,
@@ -88,8 +90,10 @@ namespace math
             const double period = 2.0 * std::numbers::pi * semi_major_axis *
                                   std::sqrt(semi_major_axis / mu);
 
-            if (std::isfinite(period) && period > 0.0)
+            if (math::positive_finite(period))
+            {
                 elements.period = period;
+            }
         }
 
         return elements;

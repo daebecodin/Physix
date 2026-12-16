@@ -5,7 +5,7 @@
 
 int main(int argc, char** argv)
 {
-    using Physix::Render::Workspace;
+    namespace render = Physix::Render;
     namespace demo = Physix::Demo;
     const auto* preset = argc == 1 ? &demo::preset_info(Preset::Binary) : demo::find_preset(argv[1]);
     if (argc > 2 || !preset)
@@ -18,7 +18,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    return Physix::Render::run_workspace_app([preset] {
-        return std::make_unique<Workspace>(*preset);
+    return render::run_workspace_app([preset] {
+        return std::make_unique<render::Workspace>(*preset);
     });
 }

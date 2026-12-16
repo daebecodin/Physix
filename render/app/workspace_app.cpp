@@ -37,20 +37,30 @@ namespace Physix::Render
                             return candidate->window() == window;
                         });
                         if (view != windows.end())
+                        {
                             (*view)->process_event(event);
+                        }
                     }
                 }
                 if (quit)
+                {
                     break;
+                }
 
                 std::erase_if(windows, [](const auto& view) { return view->closing(); });
                 const double elapsed = static_cast<double>(SDL_GetTicksNS() - started) / SDL_NS_PER_SECOND;
                 std::vector<const ScenePreset*> pending;
                 for (const auto& view : windows)
+                {
                     if (auto next = view->frame(elapsed))
+                    {
                         pending.push_back(next);
+                    }
+                }
                 for (const auto* preset : pending)
+                {
                     windows.push_back(std::make_unique<Workspace>(*preset));
+                }
                 SDL_Delay(1);
             }
         }

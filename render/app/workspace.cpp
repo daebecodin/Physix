@@ -28,7 +28,9 @@ namespace Physix::Render
             auto* window = SDL_CreateWindow(title.c_str(), 1100, 760,
                                             SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
             if (!window)
+            {
                 throw std::runtime_error(SDL_GetError());
+            }
             return window;
         }
 
@@ -45,7 +47,9 @@ namespace Physix::Render
             const float dy = to.y - from.y;
             const float length = std::hypot(dx, dy);
             if (!(length >= 2.0f) || !std::isfinite(length))
+            {
                 return;
+            }
 
             const float head = std::min(9.0f, length * 0.38f);
             const float ux = dx / length;
@@ -85,13 +89,17 @@ namespace Physix::Render
             style.Colors[ImGuiCol_Header] = {0.14f, 0.32f, 0.51f, 1.0f};
             platform_ready_ = ImGui_ImplSDL3_InitForSDLGPU(window_.get());
             if (!platform_ready_)
+            {
                 throw std::runtime_error("Could not initialize Dear ImGui's SDL3 backend");
+            }
             ImGui_ImplSDLGPU3_InitInfo info {};
             info.Device = renderer_.device();
             info.ColorTargetFormat = SDL_GetGPUSwapchainTextureFormat(info.Device, window_.get());
             renderer_ready_ = ImGui_ImplSDLGPU3_Init(&info);
             if (!renderer_ready_)
+            {
                 throw std::runtime_error("Could not initialize Dear ImGui's SDL GPU backend");
+            }
         }
         catch (...)
         {
@@ -114,7 +122,9 @@ namespace Physix::Render
             ImGui_ImplSDLGPU3_Shutdown();
         }
         if (platform_ready_)
+        {
             ImGui_ImplSDL3_Shutdown();
+        }
         ImGui::DestroyContext(context_);
     }
 
@@ -123,7 +133,9 @@ namespace Physix::Render
         ImGui::SetCurrentContext(context_);
         ImGui_ImplSDL3_ProcessEvent(&event);
         if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+        {
             close_requested_ = true;
+        }
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST)
         {
             pan_.reset();
@@ -135,7 +147,9 @@ namespace Physix::Render
     const ScenePreset* Workspace::frame(double elapsed_wall_time)
     {
         if (SDL_GetWindowFlags(window_.get()) & SDL_WINDOW_MINIMIZED)
+        {
             return nullptr;
+        }
         ImGui::SetCurrentContext(context_);
         ImGui_ImplSDLGPU3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
@@ -146,13 +160,19 @@ namespace Physix::Render
         script_panel();
         const bool help_input = keymaps();
         if (fit_pending_)
+        {
             fit_view();
+        }
         try
         {
             if (!help_input)
+            {
                 canvas_input();
+            }
             if (!paused_ && !anchor_ && !help_input)
+            {
                 scene_.advance(std::min<double>(ImGui::GetIO().DeltaTime, 0.05), selected_);
+            }
         }
         catch (const std::exception& error)
         {
@@ -175,10 +195,14 @@ namespace Physix::Render
         drawable_camera.zoom *= ImGui::GetIO().DisplayFramebufferScale.x;
         renderer_.set_grid_visible(grid_);
         if (!surface_.empty())
+        {
             renderer_.draw_surface(surface_, drawable_camera, {.threshold = 0.18f, .color = {0.91f, 0.63f, 0.32f, 1.0f}},
                                    background, discs_, &overlay);
+        }
         else
+        {
             renderer_.draw(discs_, drawable_camera, background, &overlay);
+        }
 
         return std::exchange(new_window_, nullptr);
     }
@@ -188,7 +212,9 @@ namespace Physix::Render
         try
         {
             if (preset.tracer_disk && tracer_count_ > std::numeric_limits<std::size_t>::max())
+            {
                 throw std::length_error("The requested tracer count exceeds this build's size range.");
+            }
             Demo::PresetOptions options;
             if (preset.tracer_disk)
             {
@@ -214,7 +240,9 @@ namespace Physix::Render
     void Workspace::menu()
     {
         if (!ImGui::BeginMainMenuBar())
+        {
             return;
+        }
         if (ImGui::BeginMenu("Presets"))
         {
             for (const auto& preset : Demo::preset_catalog())
@@ -243,13 +271,19 @@ namespace Physix::Render
             ImGui::Checkbox("Particle body (200 particles)", &launch_particle_body_);
             ImGui::Checkbox("Use density", &use_density_);
             if (use_density_)
+            {
                 slider("Density", density_, 0.0, 10'000.0, "%.4g", ImGuiSliderFlags_Logarithmic);
+            }
             else
+            {
                 slider("Mass", mass_, 0.0, 10'000.0, "%.4g", ImGuiSliderFlags_Logarithmic);
+            }
             slider("Radius", radius_, 0.0, 1'000.0, "%.3g", ImGuiSliderFlags_Logarithmic);
             slider("Launch speed scale", launch_speed_scale_, 0.001, 1.0, "%.3f", ImGuiSliderFlags_Logarithmic);
             if (use_density_)
+            {
                 ImGui::Text("Mass %.5g", launch_mass());
+            }
             ImGui::TextUnformatted("Drag back, then release along the arrow.");
             if (ImGui::Button("Arm placement (C)"))
             {
@@ -261,15 +295,23 @@ namespace Physix::Render
         if (ImGui::BeginMenu("Inspect"))
         {
             if (scene_.bodies().empty())
+            {
                 ImGui::TextDisabled("No bodies in this scene");
+            }
             else
             {
                 if (ImGui::MenuItem("None", nullptr, selected_ == 0))
+                {
                     selected_ = 0;
+                }
                 std::vector<const Body*> solids;
                 for (const auto& body : scene_.bodies())
+                {
                     if (!body.particle)
+                    {
                         solids.push_back(&body);
+                    }
+                }
                 ImGuiListClipper solid_list;
                 solid_list.Begin(static_cast<int>(solids.size()));
                 while (solid_list.Step())
@@ -280,7 +322,9 @@ namespace Physix::Render
                         char label[48];
                         std::snprintf(label, sizeof(label), "Body %llu", static_cast<unsigned long long>(body.id));
                         if (ImGui::MenuItem(label, nullptr, selected_ == body.id))
+                        {
                             selected_ = body.id;
+                        }
                     }
                 }
                 const auto clumps = scene_.clumps();
@@ -295,7 +339,9 @@ namespace Physix::Render
                         std::snprintf(label, sizeof(label), "Clump %llu (%zu)", static_cast<unsigned long long>(clump.id),
                                       clump.members.size());
                         if (ImGui::MenuItem(label, nullptr, selected_ == clump.id))
+                        {
                             selected_ = clump.id;
+                        }
                     }
                 }
             }
@@ -305,14 +351,20 @@ namespace Physix::Render
         {
             const auto solver = scene_.gravity_solver();
             if (ImGui::MenuItem("Direct", nullptr, solver == GravitySolver::Direct))
+            {
                 scene_.set_gravity_solver(GravitySolver::Direct, scene_.opening_angle());
+            }
             if (ImGui::MenuItem("Barnes-Hut", nullptr, solver == GravitySolver::BarnesHut))
+            {
                 scene_.set_gravity_solver(GravitySolver::BarnesHut, scene_.opening_angle());
+            }
 
             ImGui::BeginDisabled(scene_.gravity_solver() != GravitySolver::BarnesHut);
             double angle = scene_.opening_angle();
             if (slider("Opening angle", angle, 0.0, 1.0, "%.2f"))
+            {
                 scene_.set_gravity_solver(GravitySolver::BarnesHut, angle);
+            }
             ImGui::EndDisabled();
 
             ImGui::Separator();
@@ -332,13 +384,17 @@ namespace Physix::Render
             slider("Timestep", scene_.dt, 0.0, 10.0, "%.4f");
             double gravity = scene_.gravity();
             if (slider("Gravity G", gravity, 0.0, 1'000.0, "%.4g", ImGuiSliderFlags_Logarithmic))
+            {
                 scene_.set_gravity(gravity);
+            }
             slider("Simulation speed", scene_.speed, 0.0, 240.0, "%.1f sim/s");
             ImGui::SliderInt("Prediction steps / frame", &prediction_steps_, 1, 20'000);
             ImGui::SliderInt("Max steps per preview segment", &prediction_sample_interval_, 1, 100);
             slider("Prediction line scale", prediction_line_scale_, 0.02, 1.0, "%.2f×");
             if (ImGui::MenuItem("Stop relative trails", nullptr, false, scene_.relative_to() != 0))
+            {
                 scene_.set_relative_to(0);
+            }
             ImGui::EndMenu();
         }
         const auto choices = methods();
@@ -363,9 +419,13 @@ namespace Physix::Render
             ImGui::EndCombo();
         }
         if (ImGui::MenuItem(paused_ ? "Resume" : "Pause", "Space"))
+        {
             paused_ = !paused_;
+        }
         if (ImGui::MenuItem("Reset Camera", "F"))
+        {
             fit_pending_ = true;
+        }
         if (ImGui::MenuItem("Clear Scene"))
         {
             scene_.clear();
@@ -388,7 +448,9 @@ namespace Physix::Render
         const Body* body = scene_.find(selected_);
         const Clump* clump = scene_.find_clump(selected_);
         if (!body && !clump)
+        {
             selected_ = 0;
+        }
         const auto* viewport = ImGui::GetMainViewport();
         ImGui::SetNextWindowPos({viewport->WorkPos.x + 14, viewport->WorkPos.y + 14}, ImGuiCond_Once);
         ImGui::SetNextWindowSize({225, 0}, ImGuiCond_Always);
@@ -402,20 +464,28 @@ namespace Physix::Render
                 ImGui::Text("Mass     %.6g", clump ? clump->mass : body->mass);
                 ImGui::Text("Radius   %.6g", clump ? clump->radius : body->radius);
                 if (clump)
+                {
                     ImGui::Text("Particles %zu", clump->members.size());
+                }
                 else
+                {
                     ImGui::Text("Density  %.6g", body->density());
+                }
                 const Point position = clump ? clump->position : body->position;
                 const Point velocity = clump ? clump->velocity : body->velocity;
                 ImGui::Text("Position %.3g, %.3g, %.3g", position.x, position.y, position.z);
                 ImGui::Text("Velocity %.3g, %.3g, %.3g", velocity.x, velocity.y, velocity.z);
                 if (ImGui::Button("Relative trails"))
+                {
                     scene_.set_relative_to(selected_);
+                }
                 ImGui::SameLine();
                 remove = ImGui::Button("Delete");
             }
             else
+            {
                 ImGui::TextDisabled("Select a body to inspect");
+            }
         }
         ImGui::End();
         if (remove)
@@ -444,7 +514,9 @@ namespace Physix::Render
             ImGui::Text("FPS            %.1f", ImGui::GetIO().Framerate);
             ImGui::Text("Total bodies   %zu", scene_.bodies().size());
             if (!scene_.clumps().empty())
+            {
                 ImGui::Text("Clumps         %zu", scene_.clumps().size());
+            }
             ImGui::Text("Sim time       %.2f", scene_.time());
             ImGui::Text("Run time       %.1f s", wall_seconds);
             ImGui::Text("Total energy   %.6g", last_energy_);
@@ -452,7 +524,9 @@ namespace Physix::Render
             {
                 ImGui::Separator();
                 if (placing_)
+                {
                     ImGui::TextUnformatted("Placement armed (Esc cancels)");
+                }
                 if (!status_.empty())
                 {
                     ImGui::PushTextWrapPos(245.0f);
@@ -473,7 +547,9 @@ namespace Physix::Render
         constexpr auto hint_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
                                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize;
         if (ImGui::Begin("##Keymap hint", nullptr, hint_flags))
+        {
             ImGui::TextUnformatted("Press H for keymaps");
+        }
         ImGui::End();
 
         const bool pressed = ImGui::IsKeyPressed(ImGuiKey_H, false);
@@ -487,7 +563,9 @@ namespace Physix::Render
             ImGui::OpenPopup("Keymaps");
         }
         if (!help_open_)
+        {
             return false;
+        }
 
         ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
         if (ImGui::BeginPopupModal("Keymaps", &help_open_, ImGuiWindowFlags_AlwaysAutoResize))
@@ -527,7 +605,9 @@ namespace Physix::Render
     void Workspace::script_panel()
     {
         if (!scripts_)
+        {
             return;
+        }
         ImGui::SetNextWindowSize({500, 250}, ImGuiCond_FirstUseEver);
         if (ImGui::Begin("Scene script", &scripts_))
         {
@@ -546,7 +626,9 @@ namespace Physix::Render
                     std::istringstream line(text.substr(0, text.find('#')));
                     std::string command, trailing;
                     if (!(line >> command))
+                    {
                         continue;
+                    }
                     Body body;
                     if (command != "body" || !(line >> body.mass >> body.radius >> body.position.x >> body.position.y
                                                  >> body.velocity.x >> body.velocity.y) || line >> trailing ||
@@ -563,7 +645,9 @@ namespace Physix::Render
                 if (status_.empty())
                 {
                     for (const auto& body : additions)
+                    {
                         scene_.add(body.position, body.velocity, body.mass, body.radius);
+                    }
                     fit_pending_ = true;
                 }
             }
@@ -592,7 +676,9 @@ namespace Physix::Render
             const ImVec2 position = screen(it->position);
             const double radius = std::max(it->radius * camera_.zoom, 6.0);
             if (Point {mouse.x - position.x, mouse.y - position.y}.squared_length() <= radius * radius)
+            {
                 return it->particle ? it->clump : it->id;
+            }
         }
         return 0;
     }
@@ -611,12 +697,18 @@ namespace Physix::Render
     {
         std::vector<Disc> bounds;
         for (const Body& body : scene_.bodies())
+        {
             bounds.push_back({.x = body.position.x, .y = body.position.y, .radius = body.radius});
+        }
         const auto size = ImGui::GetIO().DisplaySize;
         if (const auto fitted = fit_camera(bounds, static_cast<int>(size.x), static_cast<int>(size.y)))
+        {
             camera_ = *fitted;
+        }
         else
+        {
             camera_ = {};
+        }
         camera_.zoom = std::clamp(camera_.zoom, 0.001, 5000.0);
         fit_pending_ = false;
     }
@@ -627,17 +719,27 @@ namespace Physix::Render
         if (!io.WantCaptureKeyboard)
         {
             if (ImGui::IsKeyPressed(ImGuiKey_C, false))
+            {
                 placing_ = !placing_;
+            }
             if (ImGui::IsKeyPressed(ImGuiKey_Space, false))
+            {
                 paused_ = !paused_;
+            }
             if (ImGui::IsKeyPressed(ImGuiKey_F, false))
+            {
                 fit_view();
+            }
             if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
             {
                 if (placing_)
+                {
                     placing_ = false;
+                }
                 else
+                {
                     close_requested_ = true;
+                }
             }
             if (!anchor_ && !pan_)
             {
@@ -648,9 +750,13 @@ namespace Physix::Render
             }
         }
         if (!placing_)
+        {
             anchor_.reset();
+        }
         else
+        {
             pan_.reset();
+        }
         const bool usable_mouse = ImGui::IsMousePosValid() && !io.WantCaptureMouse &&
                                   !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow);
         if (usable_mouse && !anchor_ && !pan_)
@@ -666,23 +772,31 @@ namespace Physix::Render
             if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
             {
                 if (placing_)
+                {
                     anchor_ = world(io.MousePos);
+                }
                 else
+                {
                     pan_ = PanGesture {world(io.MousePos)};
+                }
             }
             if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
             {
                 const auto id = pick(io.MousePos);
                 scene_.erase(id);
                 if (id == selected_)
+                {
                     selected_ = 0;
+                }
             }
         }
         if (pan_)
         {
             const ImVec2 drag = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
             if (drag.x != 0.0f || drag.y != 0.0f)
+            {
                 pan_->dragging = true;
+            }
             if (pan_->dragging && ImGui::IsMousePosValid())
             {
                 const auto shift = pan_->anchor - world(io.MousePos);
@@ -692,7 +806,9 @@ namespace Physix::Render
             if (!ImGui::IsMouseDown(ImGuiMouseButton_Left))
             {
                 if (!pan_->dragging && usable_mouse && ImGui::IsMouseReleased(ImGuiMouseButton_Left))
+                {
                     selected_ = pick(io.MousePos);
+                }
                 pan_.reset();
             }
         }
@@ -747,20 +863,28 @@ namespace Physix::Render
             if (body.particle)
             {
                 if (scene_.smooth_debris())
+                {
                     surface_.push_back({body.position.x, body.position.y, body.radius * 3.0});
+                }
                 else
+                {
                     discs_.push_back({body.position.x, body.position.y, body.radius,
                                       {0.96f, 0.69f, 0.39f, 1.0f}, ImGui::GetIO().DisplayFramebufferScale.x});
+                }
                 continue;
             }
             discs_.push_back({body.position.x, body.position.y, body.radius, color,
                               (tracer ? 1.2 : 3.0) * ImGui::GetIO().DisplayFramebufferScale.x});
 
             if (selected)
+            {
                 draw->AddCircle(screen(body.position), static_cast<float>(std::max(5.0, body.radius * camera_.zoom + 4.0)),
                                 IM_COL32(255, 214, 118, 220), 0, 1.5f);
+            }
             if (trails_)
+            {
                 draw_trail(body.history, 190);
+            }
             if (force_lines_ && body.mass > 0)
             {
                 const auto force = acceleration(body.position, scene_.bodies(), scene_.gravity(), scene_.softening(), body.id)
@@ -777,15 +901,23 @@ namespace Physix::Render
             }
         }
         if (trails_)
+        {
             for (const auto& history : scene_.former_trails())
+            {
                 draw_trail(history, 68);
+            }
+        }
         for (const Clump& clump : scene_.clumps())
         {
             if (trails_)
+            {
                 draw_trail(clump.history, 225);
+            }
             if (clump.id == selected_)
+            {
                 draw->AddCircle(screen(clump.position), static_cast<float>(std::max(5.0, clump.radius * camera_.zoom + 4.0)),
                                 IM_COL32(255, 214, 118, 220), 0, 1.5f);
+            }
         }
 
         if (placing_ && ImGui::IsMousePosValid() && (!ImGui::GetIO().WantCaptureMouse || anchor_))

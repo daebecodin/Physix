@@ -1,4 +1,5 @@
 #include "workspace_scene.h"
+#include "math/numerical.h"
 #include "system/particle_body.h"
 
 #include "integrators/euler.h"
@@ -34,10 +35,14 @@ namespace Physix::Render
         void append_trail(std::deque<Point>& trail, Point point)
         {
             if (!trail.empty() && (point - trail.back()).squared_length() == 0.0)
+            {
                 return;
+            }
             trail.push_back(point);
             if (trail.size() > trail_length)
+            {
                 trail.pop_front();
+            }
         }
 
     }
@@ -62,7 +67,9 @@ namespace Physix::Render
         for (const Body& body : sources)
         {
             if (body.id == ignore || body.mass == 0.0)
+            {
                 continue;
+            }
             const auto a = math::pointMassAcceleration(target.xyz(), body.position.xyz(),
                                                        gravity * body.mass, softening * softening);
             sum = sum + Point {a[0], a[1], a[2]};
@@ -84,14 +91,18 @@ namespace Physix::Render
     {
         load_system(std::move(system));
         if (std::ranges::any_of(bodies_, &Body::gas))
+        {
             set_method(rk4_method);
+        }
     }
 
     void WorkspaceScene::load(const ScenePreset& preset, Demo::PresetOptions options)
     {
         auto initial = Demo::build_preset(preset.id, options);
         if (preset.method)
+        {
             set_method(*preset.method);
+        }
         dt = preset.timestep;
         speed = preset.speed;
         smooth_debris_ = preset.smooth_debris;
@@ -106,11 +117,15 @@ namespace Physix::Render
         system_ = std::move(system);
         bodies_.reserve(ids.size());
         for (ParticleId id : ids)
+        {
             bodies_.push_back({.id = next_id_++, .particle = system_.is_debris(id), .particle_id = id,
                                .gas = system_.is_gas(id)});
+        }
         sample_bodies();
         if (std::ranges::any_of(bodies_, &Body::particle))
+        {
             identify_clumps();
+        }
     }
 
     void WorkspaceScene::sample_bodies()
@@ -152,7 +167,9 @@ namespace Physix::Render
     {
         if (!finite(position) || !finite(velocity) || !std::isfinite(mass) || !std::isfinite(radius) ||
             mass < 0 || radius < 0)
+        {
             throw std::invalid_argument("A body needs finite coordinates, nonnegative mass, and nonnegative radius.");
+        }
         bodies_.reserve(bodies_.size() + 1);
         const auto particle_id = system_.add({"Body", mass, radius, position.xyz(), velocity.xyz()});
         const auto id = next_id_;
@@ -185,12 +202,18 @@ namespace Physix::Render
         if (id == 0 || std::erase_if(bodies_, [&](const Body& body) {
                 return (body.id == id || body.clump == id) && system_.erase(body.particle_id);
             }) == 0)
+        {
             return;
+        }
         if (relative_to_ == id)
+        {
             set_relative_to(0);
+        }
         ++revision_;
         if (!clumps_.empty())
+        {
             identify_clumps();
+        }
     }
 
     const Body* WorkspaceScene::find(BodyId id) const
@@ -208,9 +231,13 @@ namespace Physix::Render
     Point WorkspaceScene::trail_origin() const
     {
         if (const auto* body = find(relative_to_))
+        {
             return body->position;
+        }
         if (const auto* clump = find_clump(relative_to_))
+        {
             return clump->position;
+        }
         return {};
     }
 
@@ -218,26 +245,36 @@ namespace Physix::Render
     {
         relative_to_ = find(id) || find_clump(id) ? id : 0;
         for (auto& body : bodies_)
+        {
             body.history.clear();
+        }
         for (auto& clump : clumps_)
+        {
             clump.history.clear();
+        }
         former_trails_.clear();
     }
 
     void WorkspaceScene::set_method(std::size_t index)
     {
         if (index >= methods().size())
+        {
             throw std::out_of_range("Unknown integrator");
+        }
         method_ = index;
         next_dt_ = 0.0;
     }
 
     void WorkspaceScene::set_gravity_solver(GravitySolver solver, double opening_angle)
     {
-        if (!std::isfinite(opening_angle) || opening_angle < 0.0)
+        if (!math::nonnegative_finite(opening_angle))
+        {
             throw std::invalid_argument("Opening angle must be finite and nonnegative.");
+        }
         if (solver == gravity_solver() && opening_angle == this->opening_angle())
+        {
             return;
+        }
         system_.set_barnes_hut_opening_angle(opening_angle);
         system_.set_gravity_solver(solver);
         next_dt_ = 0.0;
@@ -268,14 +305,20 @@ namespace Physix::Render
         {
             const double proposal = adaptive && next_dt_ > 0.0 ? std::min(maximum_step, next_dt_) : maximum_step;
             if (credit_ < proposal || Clock::now() >= deadline)
+            {
                 break;
+            }
             step(proposal);
             credit_ -= accepted_dt_;
         }
         if (time() == start)
+        {
             return;
+        }
         if (!clumps_.empty())
+        {
             identify_clumps();
+        }
         record_history(inspected);
     }
 
@@ -289,7 +332,9 @@ namespace Physix::Render
             auto live = live_ids.begin();
             std::erase_if(bodies_, [&](const Body& body) {
                 if (live == live_ids.end() || live->index != body.particle_id.index)
+                {
                     return true;
+                }
                 ++live;
                 return false;
             });
@@ -303,12 +348,16 @@ namespace Physix::Render
     void WorkspaceScene::record_history(BodyId inspected)
     {
         if (!(time() > 0.0))
+        {
             return;
+        }
         const Point offset = trail_origin();
         for (auto& body : bodies_)
         {
             if (body.particle)
+            {
                 continue;
+            }
             if (tracer_disk_ && body.mass == 0.0 && body.id != inspected)
             {
                 body.history.clear();
@@ -317,7 +366,9 @@ namespace Physix::Render
             append_trail(body.history, body.position - offset);
         }
         for (auto& clump : clumps_)
+        {
             append_trail(clump.history, clump.position - offset);
+        }
     }
 
     void WorkspaceScene::identify_clumps()
@@ -327,7 +378,9 @@ namespace Physix::Render
         for (auto& body : bodies_)
         {
             if (!body.particle)
+            {
                 continue;
+            }
             particles.push_back(&body);
             samples.push_back({body.position.xyz(), body.velocity.xyz(), body.mass, body.radius, body.clump});
         }
@@ -349,12 +402,16 @@ namespace Physix::Render
                 predecessors.push_back(particle.clump);
             }
             if (predecessors[index] != particle.clump)
+            {
                 predecessors[index] = 0;
+            }
             if (particle.clump)
             {
                 const auto [entry, inserted] = descendants.try_emplace(particle.clump, index);
                 if (!inserted && entry->second != index)
+                {
                     entry->second = no_group;
+                }
             }
 
             auto& clump = next[index];
@@ -367,7 +424,9 @@ namespace Physix::Render
 
         std::unordered_map<BodyId, Clump*> previous;
         for (auto& clump : clumps_)
+        {
             previous.emplace(clump.id, &clump);
+        }
         for (std::size_t i = 0; i < next.size(); ++i)
         {
             auto& clump = next[i];
@@ -380,7 +439,9 @@ namespace Physix::Render
                 clump.history.swap(old.history);
             }
             else
+            {
                 clump.id = next_id_++;
+            }
         }
         for (std::size_t i = 0; i < particles.size(); ++i)
         {
@@ -394,18 +455,28 @@ namespace Physix::Render
         for (auto& clump : clumps_)
         {
             if (clump.history.size() < 2)
+            {
                 continue;
+            }
             if (former_trails_.size() == trail_length)
+            {
                 former_trails_.pop_front();
+            }
             former_trails_.push_back(std::move(clump.history));
         }
         clumps_ = std::move(next);
         if (relative_to_ && !find(relative_to_) && !find_clump(relative_to_))
+        {
             set_relative_to(0);
+        }
         const Point offset = trail_origin();
         for (auto& clump : clumps_)
+        {
             if (clump.history.empty())
+            {
                 append_trail(clump.history, clump.position - offset);
+            }
+        }
     }
 
     void OrbitPreview::clear()

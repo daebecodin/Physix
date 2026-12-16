@@ -2,11 +2,24 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <numeric>
 #include <span>
 
 namespace math
 {
+    template <class... Values>
+    bool positive_finite(Values... values)
+    {
+        return ((std::isfinite(values) && values > 0) && ...);
+    }
+
+    template <class... Values>
+    bool nonnegative_finite(Values... values)
+    {
+        return ((std::isfinite(values) && values >= 0) && ...);
+    }
+
     template <class Real>
     Real squaredMagnitude(Real x, Real y, Real z = Real{})
     {

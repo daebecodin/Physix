@@ -3,6 +3,7 @@
  */
 
 #include "plot/energy.h"
+#include "plot/validation.h"
 #include "math/energy.h"
 #include "matplot_backend.h"
 #include "plot_figure.h"
@@ -23,11 +24,7 @@ namespace Physix::Plot
     void detail::matplot_energy_error(const std::vector<double>& times, const std::vector<double>& energies,
                                      bool wait, bool show_axis_labels)
     {
-        bool empty = times.empty();
-        bool not_same_size = times.size() != energies.size();
-
-
-        if (empty || not_same_size)
+        if (times.empty() || !sizes_match(times.size(), energies))
         {
             throw std::invalid_argument("empty vectors");
         }

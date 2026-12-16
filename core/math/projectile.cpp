@@ -8,6 +8,8 @@
 
 namespace math
 {
+    namespace gravity_constants = Physix::GravitationalForces;
+
     double degreesToRadians(double theta)
     {
         return theta * (std::numbers::pi / 180);
@@ -28,7 +30,9 @@ namespace math
             return {(-b + root) / (2 * a), (-b - root) / (2 * a)};
         }
         if (discriminant == 0)
+        {
             return {-b / (2 * a)};
+        }
 
         return {};
     }
@@ -36,12 +40,14 @@ namespace math
     double timeOfFlight(double verticalComponent, double yInitial, double yFinal)
     {
         double time = -1.0;
-        const auto roots = solveQuadratic(-Physix::GravitationalForces::EARTH_GRAVITY / 2, verticalComponent,
+        const auto roots = solveQuadratic(-gravity_constants::EARTH_GRAVITY / 2, verticalComponent,
                                           -(yFinal - yInitial));
         for (double root : roots)
         {
             if (root >= 0 && root > time)
+            {
                 time = root;
+            }
         }
         return time;
     }
@@ -59,7 +65,7 @@ namespace math
 
     std::vector<double> landingVelocity(double initialVx, double initialVy, double timeOfFlight)
     {
-        return {initialVx, initialVy - Physix::GravitationalForces::EARTH_GRAVITY * timeOfFlight};
+        return {initialVx, initialVy - gravity_constants::EARTH_GRAVITY * timeOfFlight};
     }
 
     double velocityMagnitude(double vx, double vy)
@@ -69,6 +75,6 @@ namespace math
 
     double maximumHeight(double initialVy, double launchHeight)
     {
-        return launchHeight + initialVy * initialVy / (2 * Physix::GravitationalForces::EARTH_GRAVITY);
+        return launchHeight + initialVy * initialVy / (2 * gravity_constants::EARTH_GRAVITY);
     }
 }

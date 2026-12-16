@@ -28,9 +28,13 @@ namespace Physix::Debris
             const auto xs = system.x(), ys = system.y();
             bool overlaps = false;
             for (std::size_t i = 1; i < system.size() && !overlaps; ++i)
+            {
                 overlaps = math::squaredMagnitude(x - xs[i], y - ys[i]) < 4 * particle_radius * particle_radius;
+            }
             if (overlaps)
+            {
                 continue;
+            }
             const double speed = std::sqrt(1.0 / radius);
             system.add_debris({"Debris", mass, particle_radius, {x, y, 0.0}, {-dy * speed, dx * speed, 0.0}});
         }
@@ -45,7 +49,9 @@ namespace Physix::Debris
         // Start at apoapsis with a close pass outside the planet's surface.
         const double speed = std::sqrt(2.0 / 8.0 - 2.0 / (8.0 + 1.8));
         for (const auto& particle : make_particle_body({8.0, 0.0, 0.0}, {0.0, speed, 0.0}, 0.012, 0.43))
+        {
             system.add_debris(particle);
+        }
         return system;
     }
 }

@@ -16,13 +16,14 @@ int main(int argc, char** argv)
     }
 
     namespace demo = Physix::Demo;
+    namespace plot = Physix::Plot;
     const auto& preset = demo::preset_info(moon_disk ? Preset::MoonDisk : Preset::TidalDisruption);
     const auto system = demo::build_preset(preset.id);
     const math::LeapfrogIntegrator leapfrog;
     const auto history = record_position({.name = preset.name, .system = system, .integrator = leapfrog,
                                           .dt = preset.timestep,
                                           .steps = moon_disk ? 2'000u : 3'000u, .save_every = 10});
-    Physix::Plot::animate(history, {
-        .plot = {.dimension = Physix::Plot::Dimension::ThreeD, .title = preset.name, .marker_size = 3.0f}
+    plot::animate(history, {
+        .plot = {.dimension = plot::Dimension::ThreeD, .title = preset.name, .marker_size = 3.0f}
     });
 }

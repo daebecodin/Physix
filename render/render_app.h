@@ -48,7 +48,9 @@ namespace Physix::Render
                 : shaders_(std::move(shaders))
             {
                 if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
+                {
                     throw std::runtime_error(SDL_GetError());
+                }
             }
 
             ~RenderApp()
@@ -91,8 +93,12 @@ namespace Physix::Render
             void refresh(SDL_WindowID id)
             {
                 if (Window* view = find_window(id))
+                {
                     if (auto* system = std::get_if<SystemView>(&view->content))
+                    {
                         system->sample();
+                    }
+                }
             }
 
             /** @brief Calls update once per loop with elapsed wall seconds, then draws every open view. */
@@ -111,17 +117,25 @@ namespace Physix::Render
                             return;
                         }
                         if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+                        {
                             close_window(event.window.windowID);
+                        }
                         if (event.type == SDL_EVENT_KEY_DOWN)
                         {
                             if (event.key.scancode == SDL_SCANCODE_ESCAPE)
+                            {
                                 close_window(event.key.windowID);
+                            }
                             if (Window* view = find_window(event.key.windowID))
                             {
                                 if (event.key.scancode == SDL_SCANCODE_F)
+                                {
                                     fit(*view);
+                                }
                                 if (event.key.scancode == SDL_SCANCODE_SPACE && !event.key.repeat)
+                                {
                                     paused = !paused;
+                                }
                             }
                         }
                         if (event.type == SDL_EVENT_MOUSE_WHEEL)
@@ -136,21 +150,29 @@ namespace Physix::Render
                     }
 
                     if (windows_.empty())
+                    {
                         return;
+                    }
 
                     const auto now = SDL_GetTicksNS();
                     const double dt = std::min(static_cast<double>(now - previous) / SDL_NS_PER_SECOND, 0.05);
                     previous = now;
                     if (!paused && update)
+                    {
                         update(dt);
+                    }
 
                     SDL_Window* focused = SDL_GetKeyboardFocus();
                     for (const auto& view : windows_)
                     {
                         if (view->window.get() == focused)
+                        {
                             update_camera(view->camera, dt);
+                        }
                         if (!(SDL_GetWindowFlags(view->window.get()) & SDL_WINDOW_MINIMIZED))
+                        {
                             std::visit([&](auto& content) { content.draw(view->camera); }, view->content);
+                        }
                     }
                     SDL_Delay(1);
                 }
@@ -182,7 +204,9 @@ namespace Physix::Render
                 void draw(const Camera2D& camera)
                 {
                     if (sample_time != system.time() || sample_size != system.size())
+                    {
                         sample();
+                    }
                     renderer.draw(camera);
                 }
 
@@ -233,7 +257,9 @@ namespace Physix::Render
                                                   SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY),
                                  SDL_DestroyWindow);
                 if (!window)
+                {
                     throw std::runtime_error(SDL_GetError());
+                }
                 return window;
             }
 
@@ -241,9 +267,13 @@ namespace Physix::Render
             {
                 const SDL_WindowID id = SDL_GetWindowID(view->window.get());
                 if (camera)
+                {
                     view->camera = *camera;
+                }
                 else
+                {
                     fit(*view);
+                }
                 windows_.push_back(std::move(view));
                 return id;
             }
@@ -251,8 +281,12 @@ namespace Physix::Render
             Window* find_window(SDL_WindowID id) const
             {
                 for (const auto& view : windows_)
+                {
                     if (SDL_GetWindowID(view->window.get()) == id)
+                    {
                         return view.get();
+                    }
+                }
                 return nullptr;
             }
 
@@ -260,7 +294,9 @@ namespace Physix::Render
             {
                 int width {}, height {};
                 if (!SDL_GetWindowSizeInPixels(view.window.get(), &width, &height))
+                {
                     return;
+                }
                 const auto camera = std::visit([&](const auto& content) { return content.fit_camera(width, height); },
                                                view.content);
                 if (camera)

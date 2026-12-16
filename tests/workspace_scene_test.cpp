@@ -11,17 +11,22 @@ namespace
 {
     using namespace Physix::Render;
     namespace demo = Physix::Demo;
+    namespace debris = Physix::Debris;
 
     void require(bool condition, const char* message)
     {
         if (!condition)
+        {
             throw std::runtime_error(message);
+        }
     }
 
     void advance_to(WorkspaceScene& scene, double time)
     {
         for (int i = 0; i < 1200 && scene.time() < time; ++i)
+        {
             scene.advance(0.1);
+        }
         require(scene.time() >= time, "The scene did not reach the requested time.");
     }
 
@@ -38,8 +43,10 @@ namespace
                 history.energies.back() == scene.energy(),
                 "Plot recording and SDL should have identical debris state at the same step.");
         if (expect_absorption)
+        {
             require(recorded.x.size() < history.snapshots.front().x.size(),
                     "A recorded impact should remove absorbed particles from subsequent frames.");
+        }
     }
 
     void test_tidal_split()
@@ -77,7 +84,7 @@ namespace
             }
         }
         require(singleton && seen.size() + 1 == scene.bodies().size(), "All surviving debris needs a track.");
-        check_recorded_debris(scene, Physix::Debris::build_tidal_disruption(), true);
+        check_recorded_debris(scene, debris::build_tidal_disruption(), true);
     }
 
     void test_solid_absorption()
@@ -89,7 +96,9 @@ namespace
         scene.add_particle_body({}, {1.5, 0.0}, 1.0, 0.5);
         double expected_radius_cubed = 0.0;
         for (const auto& body : scene.bodies())
+        {
             expected_radius_cubed += body.radius * body.radius * body.radius;
+        }
         advance_to(scene, 0.02);
         const auto* solid = scene.find(id);
         require(solid && scene.bodies().size() == 1 && scene.clumps().empty(),
@@ -110,7 +119,9 @@ namespace
         const auto largest = [&]() {
             std::size_t count = 0;
             for (const auto& clump : scene.clumps())
+            {
                 count = std::max(count, clump.members.size());
+            }
             return count;
         };
         const auto initial_largest = largest();
@@ -119,7 +130,7 @@ namespace
         require(largest() >= 2 * initial_largest, "Disk particles should collect into larger clumps.");
         require(scene.bodies().size() == initial_count,
                 "Reaggregating debris should retain its original particles.");
-        check_recorded_debris(scene, Physix::Debris::build_moon_disk(), false);
+        check_recorded_debris(scene, debris::build_moon_disk(), false);
     }
 
     void test_reload_presets()
@@ -225,7 +236,7 @@ namespace
         WorkspaceScene scene(demo::preset_info(Preset::Empty));
         scene.load(demo::preset_info(Preset::TracerDisk), {.tracer_count = 128});
         scene.speed = 1.0;
-        const auto plot_source = Physix::Demo::build_preset(Preset::TracerDisk, {.tracer_count = 128});
+        const auto plot_source = demo::build_preset(Preset::TracerDisk, {.tracer_count = 128});
         const auto expected = record_position({.name = "Shared tracer disk", .system = plot_source,
                                                .integrator = methods()[scene.method()].solver,
                                                .dt = scene.dt, .steps = 1, .save_every = 1});

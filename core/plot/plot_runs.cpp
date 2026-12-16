@@ -1,7 +1,9 @@
 #include "plot/plot_runs.h"
+#include "math/numerical.h"
 #include "plot/paths.h"
 #include "plot/plot_backends.h"
 #include "plot/diagnostics.h"
+#include "plot/validation.h"
 #ifdef PHYSIX_HAS_MATPLOT
 #include "plot/matplot/matplot_backend.h"
 #endif
@@ -21,14 +23,18 @@ namespace Physix::Plot
     {
         void check_coordinates(std::size_t x, std::size_t y, std::size_t z, Dimension dimension)
         {
-            if (x != y || (dimension == Dimension::ThreeD && x != z))
+            if (!detail::coordinates_match(x, y, z, dimension))
+            {
                 throw std::invalid_argument("Plot coordinate arrays must have the same size.");
+            }
         }
 
         void check_paths(const std::vector<Trajectory>& paths, const Options& options)
         {
             for (const auto& [x, y, z] : paths)
+            {
                 check_coordinates(x.size(), y.size(), z.size(), options.dimension);
+            }
         }
 
         const detail::Plotter& trajectory_backend(Backend backend)
@@ -63,7 +69,7 @@ namespace Physix::Plot
                         std::span<const std::vector<Trajectory>> path_sets,
                         const Options& options, std::span<const PositionHistory> runs = {})
         {
-            if (names.size() != path_sets.size())
+            if (!detail::sizes_match(names.size(), path_sets))
             {
                 throw std::invalid_argument("Each plot needs one name.");
             }
@@ -80,10 +86,14 @@ namespace Physix::Plot
                    const std::vector<double>& z, const Options& options)
     {
         check_coordinates(x.size(), y.size(), z.size(), options.dimension);
-        if (!options.points.empty() && options.points.size() != x.size())
+        if (!options.points.empty() && !detail::sizes_match(x.size(), options.points))
+        {
             throw std::invalid_argument("Pass one point style per particle, or leave points empty.");
-        if (!std::isfinite(options.marker_size) || options.marker_size <= 0.0f)
+        }
+        if (!math::positive_finite(options.marker_size))
+        {
             throw std::invalid_argument("Plot marker size must be positive and finite.");
+        }
 
         switch (detail::resolve_backend(options.backend))
         {
@@ -134,7 +144,7 @@ namespace Physix::Plot
 
     void plot(std::span<const std::string_view> names, std::span<const PositionHistory> runs, const Options& options)
     {
-        if (names.size() != runs.size())
+        if (!detail::sizes_match(names.size(), runs))
         {
             throw std::invalid_argument("Each run needs one figure name.");
         }
@@ -143,13 +153,17 @@ namespace Physix::Plot
         path_sets.reserve(runs.size());
         for (const auto& run : runs)
         {
-            if (run.times.empty() || run.times.size() != run.snapshots.size() || run.times.size() != run.energies.size())
+            if (run.times.empty() || !detail::sizes_match(run.times.size(), run.snapshots, run.energies))
+            {
                 throw std::invalid_argument("Each recorded time needs a position and an energy sample.");
+            }
             const auto count = run.snapshots.front().x.size();
             for (const auto& snapshot : run.snapshots)
             {
-                if (snapshot.x.size() != count || snapshot.y.size() != count || snapshot.z.size() != count)
+                if (!detail::sizes_match(count, snapshot.x, snapshot.y, snapshot.z))
+                {
                     throw std::invalid_argument("All saved snapshots need the same number of XYZ coordinates.");
+                }
             }
             path_sets.push_back(make_paths(run.snapshots));
         }
@@ -165,16 +179,19 @@ namespace Physix::Plot
                                 [[maybe_unused]] bool wait)
     {
         if (timings.empty())
+        {
             throw std::invalid_argument("Provide at least one integrator benchmark result.");
+        }
 
         std::map<std::string, std::vector<std::pair<double, double>>> grouped;
         for (const auto& [name, milliseconds, error, dt] : timings)
         {
             const double seconds = milliseconds / 1000.0;
-            if (!std::isfinite(error) || error <= 0.0 || !std::isfinite(seconds) || seconds <= 0.0 ||
-                !std::isfinite(dt) || dt <= 0.0)
+            if (!math::positive_finite(error, seconds, dt))
+            {
                 throw std::invalid_argument(
                     "Integrator performance requires positive, finite energy errors, runtimes, and timesteps.");
+            }
             grouped[name].emplace_back(error, seconds);
         }
 
@@ -206,7 +223,9 @@ namespace Physix::Plot
             case Backend::ImPlot3D:
 #ifdef PHYSIX_HAS_IMPLOT3D
                 if (!wait)
+                {
                     throw std::invalid_argument("ImPlot3D performance plots use a window that runs until closed.");
+                }
                 return detail::implot3d_performance(curves);
 #else
                 throw std::logic_error("Enable PHYSIX_ENABLE_IMPLOT3D to use the ImPlot3D backend.");

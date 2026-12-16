@@ -99,7 +99,9 @@ namespace Physix::Render
                                            options_.background, discs.subspan(gas_count_));
                 }
                 else
+                {
                     renderer_.draw(discs_, camera, options_.background);
+                }
             }
 
             /** @brief Returns a camera that frames the current sample, if it has drawable bounds. */
@@ -116,7 +118,9 @@ namespace Physix::Render
                 const auto [low, high] = options_.gas_range;
                 if (!options_.gas_surface &&
                     (!options_.gas_value || !std::isfinite(low) || !std::isfinite(high - low) || high <= low))
+                {
                     throw std::invalid_argument("Gas coloring requires a diagnostic and an increasing finite range");
+                }
                 refresh();
             }
 

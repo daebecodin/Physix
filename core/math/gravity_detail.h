@@ -94,8 +94,12 @@ namespace math
     {
         std::vector<std::size_t> sources;
         for (std::size_t j = 0; j < count; ++j)
+        {
             if (masslessSources == MasslessSources::Include || massAt(j) != Real{})
+            {
                 sources.push_back(j);
+            }
+        }
         for (std::size_t i = 0; i < count; ++i)
         {
             const auto target = positionAt(i);

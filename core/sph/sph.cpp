@@ -1,4 +1,5 @@
 #include "sph/sph_detail.h"
+#include "math/numerical.h"
 #include "barns-hut/bhtree.h"
 
 #include <algorithm>
@@ -15,13 +16,17 @@ namespace sph
         /** @brief Computes the common factor 1/(pi h^3) for the 3D cubic spline. */
         double kernel_normalization(double h)
         {
-            if (!std::isfinite(h) || h <= 0.0)
+            if (!math::positive_finite(h))
+            {
                 throw std::invalid_argument("SPH smoothing length must be finite and positive.");
+            }
 
             const double inverse_h = 1.0 / h;
             const double normalization = inverse_h / std::numbers::pi * inverse_h * inverse_h;
-            if (!std::isfinite(normalization) || normalization <= 0.0)
+            if (!math::positive_finite(normalization))
+            {
                 throw std::overflow_error("SPH kernel normalization is outside the representable range.");
+            }
 
             return normalization;
         }
@@ -30,7 +35,9 @@ namespace sph
         double kernel_shape(double q)
         {
             if (q < 1.0)
+            {
                 return 1.0 + q * q * (-1.5 + 0.75 * q);
+            }
             if (q < 2.0)
             {
                 const double tail = 2.0 - q;
@@ -44,7 +51,9 @@ namespace sph
         {
             // Cancel q analytically in the inner branch so coincident particles have zero gradient.
             if (q < 1.0)
+            {
                 return -3.0 + 2.25 * q;
+            }
 
             const double tail = 2.0 - q;
             return -0.75 * tail * tail / q;
@@ -66,12 +75,6 @@ namespace sph
             return {pressure, std::sqrt(gamma * (pressure / density))};
         }
 
-        /** @brief Tests whether a scalar is finite and nonnegative. */
-        static bool nonnegative(double value)
-        {
-            return std::isfinite(value) && value >= 0.0;
-        }
-
         /** @brief Tests whether all three components of a vector are finite. */
         static bool finite_vector(const std::array<double, 3>& vector)
         {
@@ -81,18 +84,21 @@ namespace sph
         /** @brief Validates gas metadata and trial values used by both SPH formulations. */
         void validate_gas_particle(const SphParticle& particle)
         {
-            if (!finite_vector(particle.velocity) || !std::isfinite(particle.mass) ||
-                particle.mass <= 0.0 || !nonnegative(particle.internal_energy))
+            if (!finite_vector(particle.velocity) || !math::positive_finite(particle.mass) || !math::nonnegative_finite(particle.internal_energy))
+            {
                 throw std::invalid_argument("SPH requires finite velocities, positive mass, and nonnegative energy.");
+            }
         }
 
         /** @brief Validates viscosity and timestep factors shared by both SPH formulations. */
         void validate_hydrodynamics(const Options& options)
         {
-            if (!nonnegative(options.viscosity_alpha) || !nonnegative(options.viscosity_beta) ||
-                !std::isfinite(options.courant_number) || options.courant_number <= 0.0 || options.courant_number > 1.0 ||
-                !std::isfinite(options.divergence_factor) || options.divergence_factor <= 0.0)
+            if (!math::nonnegative_finite(options.viscosity_alpha, options.viscosity_beta) ||
+                !math::positive_finite(options.courant_number) || options.courant_number > 1.0 ||
+                !math::positive_finite(options.divergence_factor))
+            {
                 throw std::invalid_argument("Invalid SPH viscosity or timestep coefficients.");
+            }
         }
 
         /**
@@ -105,7 +111,9 @@ namespace sph
             std::vector<double> positions;
             positions.reserve(3 * particles.size());
             for (const auto& particle : particles)
+            {
                 positions.insert(positions.end(), particle.position.begin(), particle.position.end());
+            }
 
             return math::Octree(positions);
         }
@@ -139,7 +147,9 @@ namespace sph
                 {
                     // The self term is already in the sum. Visit each distinct pair once.
                     if (j <= i)
+                    {
                         continue;
+                    }
 
                     const auto [dx, dy, dz] = difference(particles[i].position, particles[j].position);
                     const double q = std::hypot(dx, dy, dz) / h;
@@ -165,14 +175,20 @@ namespace sph
                 auto& sample = samples[i];
                 const auto material = adiabatic_indices.find(particles[i].material);
                 if (material == adiabatic_indices.end() || !std::isfinite(material->second) || material->second <= 1.0)
+                {
                     throw std::invalid_argument("SPH gas material must have a finite adiabatic index greater than one.");
-                if (!std::isfinite(sample.density) || sample.density <= 0.0)
+                }
+                if (!math::positive_finite(sample.density))
+                {
                     throw std::overflow_error("SPH density is outside the representable range.");
+                }
 
                 const auto [pressure, sound_speed] = ideal_gas(sample.density, particles[i].internal_energy,
                                                               material->second);
                 if (!std::isfinite(pressure) || !std::isfinite(sound_speed))
+                {
                     throw std::overflow_error("SPH ideal-gas state is outside the representable range.");
+                }
 
                 sample.pressure = pressure;
                 sample.sound_speed = sound_speed;
@@ -186,7 +202,9 @@ namespace sph
             const double alpha = options.viscosity_alpha;
             const double beta = options.viscosity_beta;
             if (!(velocity_along_separation < 0.0) || (alpha == 0.0 && beta == 0.0))
+            {
                 return 0.0;
+            }
 
             // Scaling separation by h cancels h squared in the Monaghan denominator.
             const double mu = velocity_along_separation / (q * q + 0.01);
@@ -219,14 +237,18 @@ namespace sph
                 {
                     // Each force and work contribution updates both particles.
                     if (j <= i)
+                    {
                         continue;
+                    }
 
                     const auto& b = particles[j];
                     auto& right = samples[j];
                     const auto [dx, dy, dz] = difference(a.position, b.position);
                     const double q = std::hypot(dx, dy, dz) / h;
                     if (q >= 2.0 || q == 0.0)
+                    {
                         continue;
+                    }
 
                     // Scale separation by h first, then form the gradient with respect to particle i.
                     const std::array<double, 3> separation {dx / h, dy / h, dz / h};
@@ -280,13 +302,19 @@ namespace sph
                 sample.energy_rate -= (sample.pressure / sample.density) * sample.velocity_divergence;
                 if (!finite_vector(sample.acceleration) || !std::isfinite(sample.energy_rate) ||
                     !std::isfinite(sample.velocity_divergence))
+                {
                     throw std::overflow_error("SPH derivatives are outside the representable range.");
+                }
 
                 if (sample.sound_speed > 0.0)
+                {
                     suggested_dt = std::min(suggested_dt, courant * sample.smoothing_length / sample.sound_speed);
+                }
                 const double divergence = std::abs(sample.velocity_divergence);
                 if (divergence > divergence_epsilon)
+                {
                     suggested_dt = std::min(suggested_dt, divergence_factor / divergence);
+                }
             }
 
             return suggested_dt;
@@ -296,8 +324,10 @@ namespace sph
 
     double kernel(double distance, double smoothing_length)
     {
-        if (!detail::nonnegative(distance))
+        if (!math::nonnegative_finite(distance))
+        {
             throw std::invalid_argument("SPH separation must be finite and nonnegative.");
+        }
 
         return detail::kernel_normalization(smoothing_length) * detail::kernel_shape(distance / smoothing_length);
     }

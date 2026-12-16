@@ -1,4 +1,5 @@
 #include "plot/diagnostics.h"
+#include "math/numerical.h"
 #include "matplot_backend.h"
 #include "plot_figure.h"
 #include "plot_text.h"
@@ -16,14 +17,18 @@
 
 namespace
 {
+    namespace plot_detail = Physix::Plot::detail;
+
     void check_samples(const PositionHistory& history, std::size_t count)
     {
         if (history.times.empty() || history.times.size() != count)
+        {
             throw std::invalid_argument("Each saved time needs one diagnostic sample.");
+        }
     }
 
     void draw_performance_curve(const matplot::axes_handle& axes,
-                                const Physix::Plot::detail::PerformanceCurve& data,
+                                const plot_detail::PerformanceCurve& data,
                                 std::string_view style)
     {
         std::vector<double> energy_errors;
@@ -32,12 +37,16 @@ namespace
         runtimes.reserve(data.runtimes_seconds.size());
         // Transform before Matplot++ serializes the data to preserve tiny values.
         for (double error : data.energy_errors)
+        {
             energy_errors.push_back(std::log10(error));
+        }
         for (double seconds : data.runtimes_seconds)
+        {
             runtimes.push_back(std::log10(seconds));
+        }
 
         const auto curve = axes->plot(energy_errors, runtimes, style);
-        curve->display_name(Physix::Plot::detail::plot_text(data.name));
+        curve->display_name(plot_detail::plot_text(data.name));
         curve->color(matplot::color::black);
         curve->marker_face(true);
         curve->marker_size(8.0f);
@@ -69,7 +78,9 @@ namespace Physix::Plot
     void angular_momentum_conservation(std::span<const AngularMomentumRun> runs, bool wait)
     {
         if (runs.empty())
+        {
             throw std::invalid_argument("Provide at least one angular momentum history.");
+        }
 
         // Check each baseline before creating the comparison figure.
         for (const auto& run : runs)
@@ -152,7 +163,7 @@ namespace Physix::Plot
         check_samples(history, history.orbits.size());
 
         const auto& [initial_eccentricity, initial_period] = history.orbits.front();
-        if (!initial_period || !std::isfinite(*initial_period) || *initial_period <= 0.0)
+        if (!initial_period || !math::positive_finite(*initial_period))
         {
             throw std::invalid_argument("The selected pair needs a finite initial orbital period.");
         }

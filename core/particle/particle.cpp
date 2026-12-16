@@ -41,7 +41,9 @@ std::optional<std::size_t> ParticleBatch::erase(ParticleId id)
 {
     const auto found = batch_.find(id.index);
     if (found == batch_.end())
+    {
         return std::nullopt;
+    }
 
     const auto slot = found->second;
     const auto erase_field = [slot](auto& field) { field.erase(field.begin() + slot); };
@@ -49,8 +51,12 @@ std::optional<std::size_t> ParticleBatch::erase(ParticleId id)
                std::tie(names_, x_, y_, z_, vx_, vy_, vz_, masses_, radii_));
     batch_.erase(found);
     for (auto& entry : batch_)
+    {
         if (entry.second > slot)
+        {
             --entry.second;
+        }
+    }
     return slot;
 }
 
@@ -64,7 +70,9 @@ std::vector<ParticleId> ParticleBatch::ids() const
 {
     std::vector<ParticleId> ids(batchSize());
     for (const auto& [id, slot] : batch_)
+    {
         ids[slot] = ParticleId{id};
+    }
     return ids;
 }
 

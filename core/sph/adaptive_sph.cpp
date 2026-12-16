@@ -4,6 +4,7 @@
  */
 
 #include "sph/adaptive_sph.h"
+#include "math/numerical.h"
 #include "sph/sph_detail.h"
 #include "barns-hut/bhtree.h"
 
@@ -38,14 +39,18 @@ namespace sph
                 const auto [dx, dy, dz] = detail::difference(center, particles[j].position);
                 const double q = std::hypot(dx, dy, dz) / h;
                 if (q >= 2.0)
+                {
                     continue;
+                }
 
                 const long double mass = particles[j].mass;
                 sum.weight += mass * detail::kernel_shape(q);
                 sum.slope += mass * q * q * detail::kernel_gradient_factor(q);
             }
             if (!std::isfinite(sum.weight) || !std::isfinite(sum.slope) || sum.weight <= 0.0L)
+            {
                 throw std::overflow_error("Adaptive SPH kernel sums are outside the representable range.");
+            }
 
             return sum;
         }
@@ -67,8 +72,10 @@ namespace sph
             // part of the kernel's h derivative cancels: Omega = -sum.slope/(3*sum.weight).
             const double omega = limited ? 1.0 : static_cast<double>(-(sum.slope / sum.weight) / 3.0L);
             const double density = static_cast<double>(sum.weight * normalization);
-            if (!std::isfinite(density) || density <= 0.0 || !std::isfinite(omega) || omega <= 0.0)
+            if (!math::positive_finite(density, omega))
+            {
                 throw std::overflow_error("Adaptive SPH density or grad-h factor is outside the representable range.");
+            }
 
             return {h, density, normalization, omega};
         }
@@ -89,8 +96,10 @@ namespace sph
         {
             const auto& [min_h, max_h, eta, tolerance, max_iterations] = options;
             const long double target = std::numbers::pi_v<long double> * eta * eta * eta * particle.mass;
-            if (!std::isfinite(target) || target <= 0.0L)
+            if (!math::positive_finite(target))
+            {
                 throw std::overflow_error("Adaptive SPH density target is outside the representable range.");
+            }
 
             // OpenSPH iterates density and h together. Multiplying the constraint by pi*h^3
             // makes the kernel sum monotone in h, so the root can be bracketed safely.
@@ -103,20 +112,32 @@ namespace sph
                 const bool need_larger_h = sum.weight < target;
                 const bool limited = (h == min_h && !need_larger_h) || (h == max_h && need_larger_h) || min_h == max_h;
                 if (limited || std::abs(sum.weight / target - 1.0L) <= tolerance)
+                {
                     return density_at_smoothing_length(h, sum, limited || h == min_h || h == max_h);
+                }
 
                 if (need_larger_h)
+                {
                     lower = h;
+                }
                 else
+                {
                     upper = h;
+                }
 
                 // Expand toward the missing bound, then bisect on a logarithmic scale.
                 if (lower && upper)
+                {
                     h = std::sqrt(*lower) * std::sqrt(*upper);
+                }
                 else if (lower)
+                {
                     h = std::min(2.0 * h, max_h);
+                }
                 else
+                {
                     h = std::max(0.5 * h, min_h);
+                }
             }
 
             throw std::runtime_error("Adaptive SPH smoothing length did not converge.");
@@ -129,7 +150,9 @@ namespace sph
             const double h = state.h;
             const double q = distance / h;
             if (q >= 2.0)
+            {
                 return {};
+            }
 
             const auto& [dx, dy, dz] = separation;
             const double scale = detail::kernel_gradient_factor(q) * state.normalization / h;
@@ -158,7 +181,9 @@ namespace sph
                     // Use the union of both kernel supports. Skip a lower index only when
                     // that particle could already find this pair in its own radius query.
                     if (distance == 0.0 || (j < i && distance < 2.0 * right_density.h))
+                    {
                         continue;
+                    }
 
                     auto& right = samples[j];
                     const auto grad_left = adaptive_gradient(r, distance, left_density);
@@ -202,9 +227,11 @@ namespace sph
     {
         const auto& [min_h, max_h, eta, tolerance, iterations] = smoothing_;
         if (!std::isfinite(min_h) || !std::isfinite(max_h) || min_h <= 0.0 || max_h < min_h ||
-            !std::isfinite(eta) || eta <= 0.0 || !std::isfinite(tolerance) || tolerance <= 0.0 || tolerance >= 1.0 ||
-            iterations == 0 || !std::isfinite(hydro_.smoothing_length) || hydro_.smoothing_length <= 0.0)
+            !math::positive_finite(eta, tolerance) || tolerance >= 1.0 ||
+            iterations == 0 || !math::positive_finite(hydro_.smoothing_length))
+        {
             throw std::invalid_argument("Invalid adaptive SPH smoothing bounds or convergence settings.");
+        }
 
         detail::kernel_normalization(min_h);
         detail::kernel_normalization(max_h);
@@ -215,7 +242,9 @@ namespace sph
     {
         const auto tree = detail::build_neighbor_tree(particles);
         for (const auto& particle : particles)
+        {
             detail::validate_gas_particle(particle);
+        }
 
         // 1. Converge density and h for each trial particle using a single index for its positions.
         Evaluation result;

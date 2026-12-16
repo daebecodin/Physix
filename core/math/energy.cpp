@@ -36,7 +36,9 @@ namespace math
         for (std::size_t i = 0; i < masses.size(); ++i)
         {
             if (masses[i] == 0.0)
+            {
                 continue;
+            }
             kinetic_energy += 0.5 * masses[i] * squaredMagnitude(vx[i], vy[i], vz[i]);
             massive.push_back(i);
         }

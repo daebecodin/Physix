@@ -54,6 +54,7 @@ namespace Physix::Plot {
         /// XYZ offset from the plot center toward the camera. Overrides the angles in 3D.
         std::optional<std::array<float, 3>> camera_offset {};
         Backend backend = Backend::Default;
+        bool show_axis_labels = true; ///< Shows axis titles independently of tick labels and grid lines.
     };
 
     /*

@@ -1,7 +1,7 @@
 #include "plot/trajectory.h"
 #include "matplot_backend.h"
+#include "plot_figure.h"
 #include "plot_text.h"
-#include "plot/energy.h"
 #include "system/simulation.h"
 #include <iostream>
 #include <matplot/matplot.h>
@@ -64,8 +64,6 @@ void Physix::Plot::detail::MatplotBackend::trajectory(std::string_view name, con
 
     if (is_3d)
     {
-        // Apply the Z label and camera once, after all the paths are drawn.
-        axes->zlabel(detail::plot_text(options.z_label));
         axes->view(options.azimuth, options.elevation);
     }
 
@@ -84,8 +82,7 @@ void Physix::Plot::detail::MatplotBackend::trajectory(std::string_view name, con
     }
 
     axes->title(detail::plot_text(options.title));
-    axes->xlabel(detail::plot_text(options.x_label));
-    axes->ylabel(detail::plot_text(options.y_label));
+    apply_axis_labels(axes, options);
     // Equal axis scaling keeps the plot from stretching the orbit.
     axes->axis(matplot::equal);
 
@@ -109,7 +106,7 @@ void Physix::Plot::detail::MatplotBackend::trajectories(std::span<const std::str
         trajectory(names[i], path_sets[i], options, false);
         if (!runs.empty())
         {
-            relative_energy_error(runs[i].times, runs[i].energies, false);
+            matplot_energy_error(runs[i].times, runs[i].energies, false, options.show_axis_labels);
         }
     }
     std::cin.get();

@@ -150,6 +150,17 @@ namespace Physix::Plot::detail
             return {options.elevation, options.azimuth};
         }
 
+        void setup_axis_labels(const Options& options)
+        {
+            const bool flat = options.dimension == Dimension::TwoD;
+            const ImPlot3DAxisFlags flags = options.show_axis_labels ? ImPlot3DAxisFlags_None
+                                                                    : ImPlot3DAxisFlags_NoLabel;
+            const ImPlot3DAxisFlags z_flags = flat ? ImPlot3DAxisFlags_NoDecorations | ImPlot3DAxisFlags_NoTickMarks
+                                                  : flags;
+            ImPlot3D::SetupAxes(options.x_label.c_str(), options.y_label.c_str(),
+                                flat ? "" : options.z_label.c_str(), flags, flags, z_flags);
+        }
+
         bool begin_plot(const char* title, const Options& options, bool equal_scale = true,
                         std::optional<bool> show_legend = {})
         {
@@ -162,9 +173,7 @@ namespace Physix::Plot::detail
             if (!ImPlot3D::BeginPlot(title, ImVec2(-1, -1), flags))
                 return false;
 
-            ImPlot3D::SetupAxes(options.x_label.c_str(), options.y_label.c_str(),
-                                flat ? "" : options.z_label.c_str(), 0, 0,
-                                flat ? ImPlot3DAxisFlags_NoDecorations | ImPlot3DAxisFlags_NoTickMarks : 0);
+            setup_axis_labels(options);
             const auto [elevation, azimuth] = view_angles(options);
             ImPlot3D::SetupBoxInitialRotation(elevation, azimuth);
             ImPlot3D::SetupBoxRotation(elevation, azimuth, false,
@@ -530,9 +539,8 @@ namespace Physix::Plot::detail
                 series.y.push_back(math::compute_relative_evergy_error(run.energies[index], run.energies.front()));
             }
         }
-        Options energy;
-        energy.x_label = "Time";
-        energy.y_label = "Relative energy error";
+        const Options energy {.x_label = "Time", .y_label = "Relative energy error",
+                              .show_axis_labels = options.show_axis_labels};
 
         PlotWindow window;
         window.run([&] {

@@ -17,6 +17,8 @@ namespace Physix::Plot::detail
     void matplot_positions(const std::vector<double>& x, const std::vector<double>& y,
                            const std::vector<double>& z, const Options& options);
     void matplot_performance(std::span<const PerformanceCurve> curves, bool wait);
+    void matplot_energy_error(const std::vector<double>& times, const std::vector<double>& energies,
+                              bool wait, bool show_axis_labels);
     void matplot_animation(std::span<const PositionSnapshot> snapshots, std::span<const double> times,
                            double playback_seconds, const Options& options, const AnimationLimits& limits);
 }

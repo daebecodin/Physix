@@ -36,14 +36,22 @@ namespace Physix::Plot::detail
         }
     }
 
+    void apply_axis_labels(const matplot::axes_handle& axes, const Options& options)
+    {
+        axes->xlabel(options.show_axis_labels ? plot_text(options.x_label) : std::string{});
+        axes->ylabel(options.show_axis_labels ? plot_text(options.y_label) : std::string{});
+        if (options.dimension == Dimension::ThreeD)
+        {
+            axes->zlabel(options.show_axis_labels ? plot_text(options.z_label) : std::string{});
+        }
+    }
+
     void apply_axes_options(const matplot::axes_handle& axes, const Options& options)
     {
         axes->title(plot_text(options.title));
-        axes->xlabel(plot_text(options.x_label));
-        axes->ylabel(plot_text(options.y_label));
+        apply_axis_labels(axes, options);
         if (options.dimension == Dimension::ThreeD)
         {
-            axes->zlabel(plot_text(options.z_label));
             if (options.camera_offset)
             {
                 const auto& [x, y, z] = *options.camera_offset;

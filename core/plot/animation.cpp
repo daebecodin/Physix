@@ -8,9 +8,10 @@
 #include "system/simulation.h"
 
 #ifdef PHYSIX_HAS_MATPLOT
-#include "plot/plot_figure.h"
-#include <matplot/matplot.h>
-#include <thread>
+#include "plot/matplot/matplot_backend.h"
+#endif
+#ifdef PHYSIX_HAS_IMPLOT3D
+#include "plot/implot3d/implot3d_backend.h"
 #endif
 
 #include <algorithm>
@@ -123,46 +124,13 @@ namespace Physix::Plot
                 throw std::logic_error("Enable PHYSIX_ENABLE_IMPLOT3D to use the ImPlot3D backend.");
 #endif
             case Backend::Matplot:
-                break;
+#ifdef PHYSIX_HAS_MATPLOT
+                return detail::matplot_animation(snapshots, times, playback_seconds, options, limits);
+#else
+                throw std::logic_error("Enable PHYSIX_ENABLE_MATPLOT to use the Matplot++ backend.");
+#endif
             default:
                 throw std::invalid_argument("Unknown plot backend.");
         }
-#ifdef PHYSIX_HAS_MATPLOT
-        const auto figure = detail::make_figure(options.title);
-        const auto axes = matplot::gca();
-        const auto& [x, y, z] = snapshots.front();
-        const auto points = three_dimensional ? axes->scatter3(x, y, z) : axes->scatter(x, y);
-        points->marker_size(options.marker_size);
-        points->marker_face(options.filled);
-
-        detail::apply_axes_options(axes, options);
-        axes->axis(matplot::equal);
-        axes->xlim(limits[0]);
-        axes->ylim(limits[1]);
-        if (three_dimensional)
-            axes->zlim(limits[2]);
-
-        // Draw the initial state immediately, then advance the same scatter plot without an input pause.
-        detail::display_figure(figure, snapshots.size() == 1);
-        const auto start = Clock::now();
-        for (std::size_t frame = 1; frame < snapshots.size(); ++frame)
-        {
-            const auto& [frame_x, frame_y, frame_z] = snapshots[frame];
-
-            // Replace the coordinates on the existing scatter series before drawing the next frame.
-            points->x_data(frame_x);
-            points->y_data(frame_y);
-            if (three_dimensional)
-                points->z_data(frame_z);
-
-            // Schedule against the first frame so render time does not accumulate between frames.
-            const double fraction = (times[frame] - times.front()) / simulation_duration;
-            const auto offset = std::chrono::duration_cast<Clock::duration>(fraction * playback_duration);
-            std::this_thread::sleep_until(start + offset);
-            detail::display_figure(figure, frame + 1 == snapshots.size());
-        }
-#else
-        throw std::logic_error("Enable PHYSIX_ENABLE_MATPLOT to use the Matplot++ backend.");
-#endif
     }
 }

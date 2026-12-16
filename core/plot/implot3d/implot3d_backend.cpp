@@ -1,4 +1,4 @@
-#include "plot/plot_backends.h"
+#include "implot3d_backend.h"
 #include "math/energy.h"
 #include "system/simulation.h"
 
@@ -489,9 +489,19 @@ namespace Physix::Plot::detail
         });
     }
 
-    void implot3d_trajectories(std::span<const std::string_view> names,
-                              std::span<const std::vector<Trajectory>> path_sets, const Options& options,
-                              std::span<const PositionHistory> runs)
+    void ImPlot3DBackend::trajectory(std::string_view name, const std::vector<Trajectory>& paths,
+                                      const Options& options, bool wait) const
+    {
+        if (!wait)
+        {
+            throw std::invalid_argument("Use the grouped plot overload to display multiple ImPlot3D plots together.");
+        }
+        trajectories({&name, 1}, {&paths, 1}, options, {});
+    }
+
+    void ImPlot3DBackend::trajectories(std::span<const std::string_view> names,
+                                       std::span<const std::vector<Trajectory>> path_sets, const Options& options,
+                                       std::span<const PositionHistory> runs) const
     {
         if (path_sets.empty())
             return;

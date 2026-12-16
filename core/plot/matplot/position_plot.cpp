@@ -1,7 +1,7 @@
-#include "position_plot.h"
-#include "plot/plot_backends.h"
-#include "plot/plot_figure.h"
-#include "plot/plot_text.h"
+#include "plot/position_plot.h"
+#include "matplot_backend.h"
+#include "plot_figure.h"
+#include "plot_text.h"
 
 #include <matplot/matplot.h>
 

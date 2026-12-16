@@ -1,7 +1,7 @@
 #include "plot/diagnostics.h"
-#include "plot/plot_backends.h"
-#include "plot/plot_figure.h"
-#include "plot/plot_text.h"
+#include "matplot_backend.h"
+#include "plot_figure.h"
+#include "plot_text.h"
 #include <matplot/matplot.h>
 #include <array>
 #include <cstddef>

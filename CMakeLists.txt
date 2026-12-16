@@ -23,11 +23,12 @@ endif()
 if(PHYSIX_ENABLE_MATPLOT)
     find_package(Matplot++ CONFIG REQUIRED)
     target_sources(physix PRIVATE
-        core/plot/plot_figure.cpp
-        core/plot/position_plot.cpp
-        core/plot/trajectory.cpp
-        core/plot/energy.cpp
-        core/plot/diagnostics.cpp
+        core/plot/matplot/plot_figure.cpp
+        core/plot/matplot/position_plot.cpp
+        core/plot/matplot/trajectory.cpp
+        core/plot/matplot/energy.cpp
+        core/plot/matplot/matplot_backend.cpp
+        core/plot/matplot/animation.cpp
     )
     target_link_libraries(physix PRIVATE Matplot++::matplot)
     target_compile_definitions(physix PRIVATE PHYSIX_HAS_MATPLOT)

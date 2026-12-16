@@ -1,10 +1,13 @@
-#include "trajectory.h"
-#include "plot/plot_backends.h"
+#include "plot/trajectory.h"
+#include "matplot_backend.h"
 #include "plot_text.h"
+#include "plot/energy.h"
+#include "system/simulation.h"
+#include <iostream>
 #include <matplot/matplot.h>
 
-void Physix::Plot::detail::matplot_trajectory(std::string_view name, const std::vector<Trajectory>& paths,
-                                            const Options& options, bool wait)
+void Physix::Plot::detail::MatplotBackend::trajectory(std::string_view name, const std::vector<Trajectory>& paths,
+                                            const Options& options, bool wait) const
 {
     const bool is_3d = options.dimension == Dimension::ThreeD;
 
@@ -94,4 +97,20 @@ void Physix::Plot::detail::matplot_trajectory(std::string_view name, const std::
     {
         figure->draw();
     }
+}
+
+void Physix::Plot::detail::MatplotBackend::trajectories(std::span<const std::string_view> names,
+                                                       std::span<const std::vector<Trajectory>> path_sets,
+                                                       const Options& options,
+                                                       std::span<const PositionHistory> runs) const
+{
+    for (std::size_t i = 0; i < path_sets.size(); ++i)
+    {
+        trajectory(names[i], path_sets[i], options, false);
+        if (!runs.empty())
+        {
+            relative_energy_error(runs[i].times, runs[i].energies, false);
+        }
+    }
+    std::cin.get();
 }

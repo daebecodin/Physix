@@ -1,5 +1,5 @@
-#include "plot/plot_figure.h"
-#include "plot/plot_text.h"
+#include "plot_figure.h"
+#include "plot_text.h"
 #include <matplot/matplot.h>
 #include <cmath>
 #include <stdexcept>

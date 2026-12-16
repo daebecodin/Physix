@@ -20,26 +20,20 @@ namespace Physix::Plot::detail
     struct PerformanceCurve
     {
         std::string name;
-        std::vector<double> energy_errors;
-        std::vector<double> runtimes_seconds;
+        std::vector<double> energy_errors {};
+        std::vector<double> runtimes_seconds {};
     };
 
     using AnimationLimits = std::array<std::array<double, 2>, 3>;
 
-    void matplot_performance(std::span<const PerformanceCurve> curves, bool wait);
-    void implot3d_performance(std::span<const PerformanceCurve> curves);
-
-    void implot3d_animation(std::span<const PositionSnapshot> snapshots, std::span<const double> times,
-                           double playback_seconds, const Options& options, const AnimationLimits& limits);
-
-    void matplot_positions(const std::vector<double>& x, const std::vector<double>& y,
-                           const std::vector<double>& z, const Options& options);
-    void matplot_trajectory(std::string_view name, const std::vector<Trajectory>& paths,
-                            const Options& options, bool wait);
-
-    void implot3d_positions(const std::vector<double>& x, const std::vector<double>& y,
-                            const std::vector<double>& z, const Options& options);
-    void implot3d_trajectories(std::span<const std::string_view> names,
-                              std::span<const std::vector<Trajectory>> path_sets, const Options& options,
-                              std::span<const PositionHistory> runs = {});
+    class Plotter
+    {
+    public:
+        virtual ~Plotter() = default;
+        virtual void trajectory(std::string_view name, const std::vector<Trajectory>& paths,
+                                const Options& options, bool wait) const = 0;
+        virtual void trajectories(std::span<const std::string_view> names,
+                                  std::span<const std::vector<Trajectory>> path_sets,
+                                  const Options& options, std::span<const PositionHistory> runs) const = 0;
+    };
 }

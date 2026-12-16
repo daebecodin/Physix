@@ -26,33 +26,23 @@ struct PositionHistory
     std::vector<orbit::OrbitalElements> orbits; ///< Empty when no orbit is selected.
 };
 
-/**
- * @brief Parameter container for `record_position`
- * @param system Initial system state to copy and advance.
- * @param integrator Algorithm used to advance each step.
- * @param dt Initial timestep to propose.
- * @param steps Number of accepted steps to take when no end time is set.
- * @param save_every Number of completed steps between saved samples.
- * @param orbit Body slots to sample for eccentricity and period, if selected.
- * @param end_time Absolute simulation time to reach, if selected.
- * @param sph_solver Optional override for the system's configured SPH solver.
- **/
+/** @brief Parameter container for record_position(). */
 struct RecordParams
 {
-    const std::string_view name;
-    const System<double>& system;
-    const math::Integrator& integrator;
-    double dt;
-    std::size_t steps = 0;
-    std::size_t save_every;
-    std::optional<orbit::OrbitPair> orbit = std::nullopt;
-    std::optional<double> end_time = std::nullopt;
-    const sph::Solver* sph_solver = nullptr; ///< Borrows the solver for the duration of recording.
-
+    const std::string_view name; ///< Name used by callers to label the run.
+    const System<double>& system; ///< Initial system state to copy and advance.
+    const math::Integrator& integrator; ///< Algorithm used to advance each step.
+    double dt; ///< Initial timestep to propose.
+    std::size_t steps = 0; ///< Accepted steps to take when no end time is set.
+    std::size_t save_every; ///< Number of completed steps between saved samples.
+    std::optional<orbit::OrbitPair> orbit = std::nullopt; ///< Body slots to sample for orbital elements.
+    std::optional<double> end_time = std::nullopt; ///< Absolute simulation time to reach, if selected.
+    const sph::Solver* sph_solver = nullptr; ///< Optional borrowed override for the configured SPH solver.
 };
 
 /**
  * @brief Advances a copy of the system and records its positions at regular step intervals.
+ * @param params Initial state, stepping settings, and recording options.
  * @return The starting sample, samples at the requested step cadence, and
  *         the final sample when an end time is specified.
  * @throws std::invalid_argument If save_every is zero, the end time is invalid,

@@ -1,11 +1,15 @@
 #include "plot/plot_runs.h"
-#include "plot/energy.h"
 #include "plot/paths.h"
 #include "plot/plot_backends.h"
 #include "plot/diagnostics.h"
+#ifdef PHYSIX_HAS_MATPLOT
+#include "plot/matplot/matplot_backend.h"
+#endif
+#ifdef PHYSIX_HAS_IMPLOT3D
+#include "plot/implot3d/implot3d_backend.h"
+#endif
 #include <algorithm>
 #include <cmath>
-#include <iostream>
 #include <map>
 #include <span>
 #include <stdexcept>
@@ -27,41 +31,48 @@ namespace Physix::Plot
                 check_coordinates(x.size(), y.size(), z.size(), options.dimension);
         }
 
-        void plot_paths(std::span<const std::string_view> names,
-                        std::span<const std::vector<Trajectory>> path_sets,
-                        const Options& options, [[maybe_unused]] std::span<const PositionHistory> runs = {})
+        const detail::Plotter& trajectory_backend(Backend backend)
         {
-            if (names.size() != path_sets.size())
-                throw std::invalid_argument("Each plot needs one name.");
-            for (const auto& paths : path_sets)
-                check_paths(paths, options);
-
-            switch (detail::resolve_backend(options.backend))
+            switch (detail::resolve_backend(backend))
             {
                 case Backend::Default:
                     break;
                 case Backend::Matplot:
 #ifdef PHYSIX_HAS_MATPLOT
-                    for (std::size_t i = 0; i < path_sets.size(); ++i)
-                    {
-                        detail::matplot_trajectory(names[i], path_sets[i], options, false);
-                        if (!runs.empty())
-                            relative_energy_error(runs[i].times, runs[i].energies, false);
-                    }
-                    std::cin.get();
-                    return;
+                {
+                    static const detail::MatplotBackend plotter;
+                    return plotter;
+                }
 #else
                     throw std::logic_error("Enable PHYSIX_ENABLE_MATPLOT to use the Matplot++ backend.");
 #endif
                 case Backend::ImPlot3D:
 #ifdef PHYSIX_HAS_IMPLOT3D
-                    detail::implot3d_trajectories(names, path_sets, options, runs);
-                    return;
+                {
+                    static const detail::ImPlot3DBackend plotter;
+                    return plotter;
+                }
 #else
                     throw std::logic_error("Enable PHYSIX_ENABLE_IMPLOT3D to use the ImPlot3D backend.");
 #endif
             }
             throw std::invalid_argument("Unknown plot backend.");
+        }
+
+        void plot_paths(std::span<const std::string_view> names,
+                        std::span<const std::vector<Trajectory>> path_sets,
+                        const Options& options, std::span<const PositionHistory> runs = {})
+        {
+            if (names.size() != path_sets.size())
+            {
+                throw std::invalid_argument("Each plot needs one name.");
+            }
+            for (const auto& paths : path_sets)
+            {
+                check_paths(paths, options);
+            }
+
+            trajectory_backend(options.backend).trajectories(names, path_sets, options, runs);
         }
     }
 
@@ -106,19 +117,8 @@ namespace Physix::Plot
 
     void trajectory(std::string_view name, const std::vector<Trajectory>& paths, const Options& options, bool wait)
     {
-        const auto backend = detail::resolve_backend(options.backend);
-        if (backend == Backend::Matplot)
-        {
-#ifdef PHYSIX_HAS_MATPLOT
-            check_paths(paths, options);
-            return detail::matplot_trajectory(name, paths, options, wait);
-#else
-            throw std::logic_error("Enable PHYSIX_ENABLE_MATPLOT to use the Matplot++ backend.");
-#endif
-        }
-        if (!wait && backend == Backend::ImPlot3D)
-            throw std::invalid_argument("Use the grouped plot overload to display multiple ImPlot3D plots together.");
-        plot_paths({&name, 1}, {&paths, 1}, options);
+        check_paths(paths, options);
+        trajectory_backend(options.backend).trajectory(name, paths, options, wait);
     }
 
     void plot(std::string_view name, const std::vector<Trajectory>& paths, const Options& options)

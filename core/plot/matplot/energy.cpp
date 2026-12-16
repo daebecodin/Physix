@@ -4,7 +4,7 @@
 
 #include "plot/energy.h"
 #include "math/energy.h"
-#include "plot/plot_figure.h"
+#include "plot_figure.h"
 #include <stdexcept>
 #include <matplot/matplot.h>
 

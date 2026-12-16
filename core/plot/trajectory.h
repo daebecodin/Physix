@@ -22,6 +22,7 @@ struct Trajectory {
  * @brief Draws each body's trajectory and marks its final position.
  * @details All bodies share one figure. A 2D plot shows their paths in the XY
  * plane.
+ * @param name Title of the trajectory figure.
  * @param paths One coordinate history per body, with samples in time order.
  * @param options Plot dimension, axis labels, title, and 3D view settings.
  * @param wait Matplot++ can return immediately. Use a grouped plot overload for multiple ImPlot3D views.

@@ -171,6 +171,7 @@ Use a [plots build](COMMANDS.md#plots-only) to run these demos with ImPlot3D.
 | [Fixed-step and adaptive integrator comparison](demos/integrator_comparison.cpp) | `./build/plots/integrator_comparison` | `./build/plots-release/integrator_comparison` |
 | [Adaptive integrator comparison](demos/adaptive_integrator_comparison.cpp) | `./build/plots/adaptive_integrator_comparison` | `./build/plots-release/adaptive_integrator_comparison` |
 | [Asteroid belt playback](demos/asteroid_belt.cpp) | `./build/plots/asteroid_belt` | `./build/plots-release/asteroid_belt` |
+| [Tidal force playback](demos/debris_playback.cpp) | `./build/plots/debris_playback` | `./build/plots-release/debris_playback` |
 
 Both Solar System demos simulate 200 years at a timestep of 0.1 days and mark
 each body's last saved position. The 2D demo compares Forward Euler and

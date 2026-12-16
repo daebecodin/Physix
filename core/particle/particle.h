@@ -59,6 +59,9 @@ class ParticleBatch
         /** @brief Removes a particle and returns its former storage slot, if found. */
         std::optional<std::size_t> erase(ParticleId id);
 
+        /** @brief Copies stable particle IDs in storage-slot order. */
+        std::vector<ParticleId> ids() const;
+
         /**
          * @brief Reads a particle's mass.
          * @param pId ID of the particle to read.
@@ -91,6 +94,10 @@ class ParticleBatch
          * @throws std::out_of_range If the ID is out of range.
          */
         void setState(const ParticleId& id, const std::array<double, 3>& pos, const std::array<double, 3>& vel);
+
+        /** @brief Updates a particle's mechanical state without changing its ID or name. */
+        void setState(ParticleId id, const std::array<double, 3>& pos, const std::array<double, 3>& vel,
+                      double mass, double radius);
 
         // set position
         // set velocity
@@ -152,6 +159,8 @@ class ParticleBatch
 
 
     private:
+        template <class> friend class System;
+
         std::string batchName_;
         std::vector<std::string> names_;
         std::vector<double> x_, y_, z_;

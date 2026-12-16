@@ -38,7 +38,7 @@ int main()
     // The initial image is frame zero of the same plot that plays the other frames.
     Physix::Plot::animate(history, {
         .plot = {
-            .dimension = Physix::Plot::Dimension::TwoD,
+            .dimension = Physix::Plot::Dimension::ThreeD,
             .title = "Asteroid Belt",
             .x_label = "x (AU)",
             .y_label = "y (AU)",

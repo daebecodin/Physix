@@ -9,6 +9,7 @@
 #include "plot/plot_runs.h"
 
 #include <array>
+#include <format>
 #include <string_view>
 #include <vector>
 
@@ -55,6 +56,9 @@ int main()
     Physix::Plot::Options options;
     options.x_label = "x (AU)";
     options.y_label = "y (AU)";
+    options.show_legend = true;
+    for (const auto& body : Physix::InitialConditions::SolarSystem)
+        options.points.push_back({.label = body.name, .tooltip = std::format("Mass {:.6g} solar masses", body.mass)});
     Physix::Plot::plot(names, runs, options);
 
     return 0;

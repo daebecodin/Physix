@@ -1,12 +1,14 @@
 #include "workspace.h"
 
 #include "render_app.h"
+#include "scene_presets.h"
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlgpu3.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <numbers>
 #include <sstream>
 #include <stdexcept>
@@ -15,9 +17,14 @@ namespace Physix::Render
 {
     namespace
     {
-        SDL_Window* create_window(PresetView preset)
+        std::string window_title(std::string_view name)
         {
-            const std::string title = std::string("Physix | ") + preset_names[static_cast<std::size_t>(preset)];
+            return std::string("Physix | ").append(name);
+        }
+
+        SDL_Window* create_window(std::string_view name)
+        {
+            const auto title = window_title(name);
             auto* window = SDL_CreateWindow(title.c_str(), 1100, 760,
                                             SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
             if (!window)
@@ -55,9 +62,17 @@ namespace Physix::Render
         }
     }
 
-    Workspace::Workspace(PresetView preset)
-        : window_(create_window(preset), SDL_DestroyWindow),
-          renderer_(*window_, detail::default_shader_directory()), scene_(preset)
+    Workspace::Workspace(const ScenePreset& preset)
+        : Workspace(WorkspaceScene(preset), preset.name)
+    {}
+
+    Workspace::Workspace(System<double> system, std::string_view title)
+        : Workspace(WorkspaceScene(std::move(system)), title)
+    {}
+
+    Workspace::Workspace(WorkspaceScene scene, std::string_view title)
+        : window_(create_window(title), SDL_DestroyWindow),
+          renderer_(*window_, detail::default_shader_directory()), scene_(std::move(scene))
     {
         IMGUI_CHECKVERSION();
         context_ = ImGui::CreateContext();
@@ -121,10 +136,10 @@ namespace Physix::Render
         }
     }
 
-    std::optional<PresetView> Workspace::frame(double elapsed_wall_time)
+    const ScenePreset* Workspace::frame(double elapsed_wall_time)
     {
         if (SDL_GetWindowFlags(window_.get()) & SDL_WINDOW_MINIMIZED)
-            return std::nullopt;
+            return nullptr;
         ImGui::SetCurrentContext(context_);
         ImGui_ImplSDLGPU3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
@@ -141,7 +156,7 @@ namespace Physix::Render
             if (!help_input)
                 canvas_input();
             if (!paused_ && !anchor_ && !help_input)
-                scene_.advance(std::min<double>(ImGui::GetIO().DeltaTime, 0.05));
+                scene_.advance(std::min<double>(ImGui::GetIO().DeltaTime, 0.05), selected_);
         }
         catch (const std::exception& error)
         {
@@ -163,19 +178,29 @@ namespace Physix::Render
         Camera2D drawable_camera = camera_;
         drawable_camera.zoom *= ImGui::GetIO().DisplayFramebufferScale.x;
         renderer_.set_grid_visible(grid_);
-        if (scene_.accretion())
+        if (!surface_.empty())
             renderer_.draw_surface(surface_, drawable_camera, {.threshold = 0.18f, .color = {0.91f, 0.63f, 0.32f, 1.0f}},
                                    background, discs_, &overlay);
         else
             renderer_.draw(discs_, drawable_camera, background, &overlay);
 
-        return std::exchange(new_window_, std::nullopt);
+        return std::exchange(new_window_, nullptr);
     }
 
-    void Workspace::load(PresetView preset)
+    void Workspace::load(const ScenePreset& preset)
     {
-        scene_.load(preset);
-        SDL_SetWindowTitle(window_.get(), (std::string("Physix | ") + preset_names[static_cast<std::size_t>(preset)]).c_str());
+        try
+        {
+            if (preset.tracer_disk && tracer_count_ > std::numeric_limits<std::size_t>::max())
+                throw std::length_error("The requested tracer count exceeds this build's size range.");
+            scene_.load(preset, static_cast<std::size_t>(tracer_count_));
+        }
+        catch (const std::exception& error)
+        {
+            status_ = error.what();
+            return;
+        }
+        SDL_SetWindowTitle(window_.get(), window_title(preset.name).c_str());
         selected_ = 0;
         placing_ = false;
         pan_.reset();
@@ -191,21 +216,22 @@ namespace Physix::Render
             return;
         if (ImGui::BeginMenu("Presets"))
         {
-            for (std::size_t i = 0; i < preset_names.size(); ++i)
-                if (ImGui::MenuItem(preset_names[i]))
-                    load(static_cast<PresetView>(i));
+            for (const auto* preset : presets::menu)
+                if (ImGui::MenuItem(preset->name))
+                    load(*preset);
             ImGui::Separator();
             if (ImGui::BeginMenu("Open in new window"))
             {
-                for (std::size_t i = 0; i < preset_names.size(); ++i)
-                    if (ImGui::MenuItem(preset_names[i]))
-                        new_window_ = static_cast<PresetView>(i);
+                for (const auto* preset : presets::menu)
+                    if (ImGui::MenuItem(preset->name))
+                        new_window_ = preset;
                 ImGui::EndMenu();
             }
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Create"))
         {
+            ImGui::Checkbox("Particle body (200 particles)", &launch_particle_body_);
             ImGui::Checkbox("Use density", &use_density_);
             if (use_density_)
                 slider("Density", density_, 0.0, 10'000.0, "%.4g", ImGuiSliderFlags_Logarithmic);
@@ -222,13 +248,81 @@ namespace Physix::Render
             }
             ImGui::EndMenu();
         }
+        if (ImGui::BeginMenu("Inspect"))
+        {
+            if (scene_.bodies().empty())
+                ImGui::TextDisabled("No bodies in this scene");
+            else
+            {
+                if (ImGui::MenuItem("None", nullptr, selected_ == 0))
+                    selected_ = 0;
+                std::vector<const Body*> solids;
+                for (const auto& body : scene_.bodies())
+                    if (!body.particle)
+                        solids.push_back(&body);
+                ImGuiListClipper solid_list;
+                solid_list.Begin(static_cast<int>(solids.size()));
+                while (solid_list.Step())
+                {
+                    for (int i = solid_list.DisplayStart; i < solid_list.DisplayEnd; ++i)
+                    {
+                        const Body& body = *solids[i];
+                        char label[48];
+                        std::snprintf(label, sizeof(label), "Body %llu", static_cast<unsigned long long>(body.id));
+                        if (ImGui::MenuItem(label, nullptr, selected_ == body.id))
+                            selected_ = body.id;
+                    }
+                }
+                const auto clumps = scene_.clumps();
+                ImGuiListClipper clump_list;
+                clump_list.Begin(static_cast<int>(clumps.size()));
+                while (clump_list.Step())
+                {
+                    for (int i = clump_list.DisplayStart; i < clump_list.DisplayEnd; ++i)
+                    {
+                        const auto& clump = clumps[i];
+                        char label[64];
+                        std::snprintf(label, sizeof(label), "Clump %llu (%zu)", static_cast<unsigned long long>(clump.id),
+                                      clump.members.size());
+                        if (ImGui::MenuItem(label, nullptr, selected_ == clump.id))
+                            selected_ = clump.id;
+                    }
+                }
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Barnes-Hut"))
+        {
+            const auto solver = scene_.gravity_solver();
+            if (ImGui::MenuItem("Direct", nullptr, solver == GravitySolver::Direct))
+                scene_.set_gravity_solver(GravitySolver::Direct, scene_.opening_angle());
+            if (ImGui::MenuItem("Barnes-Hut", nullptr, solver == GravitySolver::BarnesHut))
+                scene_.set_gravity_solver(GravitySolver::BarnesHut, scene_.opening_angle());
+
+            ImGui::BeginDisabled(scene_.gravity_solver() != GravitySolver::BarnesHut);
+            double angle = scene_.opening_angle();
+            if (slider("Opening angle", angle, 0.0, 1.0, "%.2f"))
+                scene_.set_gravity_solver(GravitySolver::BarnesHut, angle);
+            ImGui::EndDisabled();
+
+            ImGui::Separator();
+            ImGui::InputScalar("Tracer count", ImGuiDataType_U64, &tracer_count_);
+            if (ImGui::Button("Load tracer disk"))
+            {
+                load(presets::tracer_disk);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndMenu();
+        }
         if (ImGui::BeginMenu("Options"))
         {
             ImGui::Checkbox("Show grid", &grid_);
             ImGui::Checkbox("Draw force lines", &force_lines_);
             ImGui::Checkbox("Draw trails", &trails_);
             slider("Timestep", scene_.dt, 0.0, 10.0, "%.4f");
-            slider("Gravity G", scene_.gravity, 0.0, 1'000.0, "%.4g", ImGuiSliderFlags_Logarithmic);
+            double gravity = scene_.gravity();
+            if (slider("Gravity G", gravity, 0.0, 1'000.0, "%.4g", ImGuiSliderFlags_Logarithmic))
+                scene_.set_gravity(gravity);
             slider("Simulation speed", scene_.speed, 0.0, 240.0, "%.1f sim/s");
             ImGui::SliderInt("Prediction steps / frame", &prediction_steps_, 1, 20'000);
             if (ImGui::MenuItem("Stop relative trails", nullptr, false, scene_.relative_to() != 0))
@@ -280,7 +374,8 @@ namespace Physix::Render
             return;
         }
         const Body* body = scene_.find(selected_);
-        if (!body)
+        const Clump* clump = scene_.find_clump(selected_);
+        if (!body && !clump)
             selected_ = 0;
         const auto* viewport = ImGui::GetMainViewport();
         ImGui::SetNextWindowPos({viewport->WorkPos.x + 14, viewport->WorkPos.y + 14}, ImGuiCond_Once);
@@ -288,38 +383,27 @@ namespace Physix::Render
         bool remove = false;
         if (ImGui::Begin("Inspect", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_AlwaysAutoResize))
         {
-            char label[32] = "Select a body";
-            if (body)
-                std::snprintf(label, sizeof(label), "Body %llu", static_cast<unsigned long long>(body->id));
-            ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::BeginCombo("##Inspect body", label))
+            if (body || clump)
             {
-                if (ImGui::Selectable("None", selected_ == 0))
-                    selected_ = 0;
-                for (const Body& candidate : scene_.bodies())
-                {
-                    std::snprintf(label, sizeof(label), "Body %llu", static_cast<unsigned long long>(candidate.id));
-                    const bool selected = selected_ == candidate.id;
-                    if (ImGui::Selectable(label, selected))
-                        selected_ = candidate.id;
-                    if (selected)
-                        ImGui::SetItemDefaultFocus();
-                }
-                ImGui::EndCombo();
-            }
-
-            if ((body = scene_.find(selected_)))
-            {
+                ImGui::Text("%s %llu", clump ? "Clump" : "Body", static_cast<unsigned long long>(selected_));
                 ImGui::Separator();
-                ImGui::Text("Mass     %.6g", body->mass);
-                ImGui::Text("Radius   %.6g", body->radius);
-                ImGui::Text("Position %.3g, %.3g", body->position.x, body->position.y);
-                ImGui::Text("Velocity %.3g, %.3g", body->velocity.x, body->velocity.y);
+                ImGui::Text("Mass     %.6g", clump ? clump->mass : body->mass);
+                ImGui::Text("Radius   %.6g", clump ? clump->radius : body->radius);
+                if (clump)
+                    ImGui::Text("Particles %zu", clump->members.size());
+                else
+                    ImGui::Text("Density  %.6g", body->density());
+                const Point position = clump ? clump->position : body->position;
+                const Point velocity = clump ? clump->velocity : body->velocity;
+                ImGui::Text("Position %.3g, %.3g, %.3g", position.x, position.y, position.z);
+                ImGui::Text("Velocity %.3g, %.3g, %.3g", velocity.x, velocity.y, velocity.z);
                 if (ImGui::Button("Relative trails"))
-                    scene_.set_relative_to(body->id);
+                    scene_.set_relative_to(selected_);
                 ImGui::SameLine();
                 remove = ImGui::Button("Delete");
             }
+            else
+                ImGui::TextDisabled("Select a body to inspect");
         }
         ImGui::End();
         if (remove)
@@ -347,6 +431,8 @@ namespace Physix::Render
             ImGui::Text("Speed          %.1f sim/s", paused_ || anchor_ || help_open_ ? 0.0 : scene_.speed);
             ImGui::Text("FPS            %.1f", ImGui::GetIO().Framerate);
             ImGui::Text("Total bodies   %zu", scene_.bodies().size());
+            if (!scene_.clumps().empty())
+                ImGui::Text("Clumps         %zu", scene_.clumps().size());
             ImGui::Text("Sim time       %.2f", scene_.time());
             ImGui::Text("Run time       %.1f s", wall_seconds);
             ImGui::Text("Total energy   %.6g", last_energy_);
@@ -462,8 +548,6 @@ namespace Physix::Render
                     }
                     additions.push_back(std::move(body));
                 }
-                if (status_.empty() && additions.size() + scene_.bodies().size() > GravityScene::max_bodies)
-                    status_ = "The script would exceed the workspace body limit.";
                 if (status_.empty())
                 {
                     for (const auto& body : additions)
@@ -496,7 +580,7 @@ namespace Physix::Render
             const ImVec2 position = screen(it->position);
             const double radius = std::max(it->radius * camera_.zoom, 6.0);
             if (Point {mouse.x - position.x, mouse.y - position.y}.squared_length() <= radius * radius)
-                return it->id;
+                return it->particle ? it->clump : it->id;
         }
         return 0;
     }
@@ -601,11 +685,15 @@ namespace Physix::Render
             anchor_.reset();
             preview_.clear();
             if (ImGui::IsMousePosValid())
-                selected_ = scene_.add(anchor, launch_velocity(anchor, world(io.MousePos)), launch_mass(), radius_);
+            {
+                const auto velocity = launch_velocity(anchor, world(io.MousePos));
+                selected_ = launch_particle_body_ ? scene_.add_particle_body(anchor, velocity, launch_mass(), radius_)
+                                                  : scene_.add(anchor, velocity, launch_mass(), radius_);
+            }
         }
-        if (anchor_ && ImGui::IsMousePosValid() && trails_)
+        if (anchor_ && ImGui::IsMousePosValid() && trails_ && !launch_particle_body_)
             preview_.update(scene_, *anchor_, launch_velocity(*anchor_, world(io.MousePos)), launch_mass(), prediction_steps_);
-        else if (!anchor_ || !trails_)
+        else
             preview_.clear();
     }
 
@@ -614,48 +702,66 @@ namespace Physix::Render
         auto* draw = ImGui::GetBackgroundDrawList();
         discs_.clear();
         surface_.clear();
-        const auto* relative = scene_.find(scene_.relative_to());
-        const Point offset = relative ? relative->position : Point {};
+        const Point offset = scene_.trail_origin();
+        const auto draw_trail = [&](const std::deque<Point>& history, int opacity) {
+            for (std::size_t i = 1; i < history.size(); ++i)
+            {
+                const float t = static_cast<float>(i) / static_cast<float>(history.size());
+                draw->AddLine(screen(history[i - 1] + offset), screen(history[i] + offset),
+                              IM_COL32(60, 135, 255, static_cast<int>((0.2f + 0.8f * t) * opacity)),
+                              0.8f + t * 1.3f);
+            }
+        };
         for (const Body& body : scene_.bodies())
         {
             const bool primary = !scene_.bodies().empty() && body.id == scene_.bodies().front().id;
             const bool selected = body.id == selected_;
-            const std::array<float, 4> color = selected ? std::array {1.0f, 0.83f, 0.42f, 1.0f}
-                                                       : std::array {0.34f, 0.65f, 0.97f, 1.0f};
-            if (scene_.accretion() && !primary)
-                surface_.push_back({body.position.x, body.position.y, body.radius * 3.0});
-            else
-                discs_.push_back({body.position.x, body.position.y, body.radius, color,
-                                  3.0 * ImGui::GetIO().DisplayFramebufferScale.x});
+            const bool tracer = scene_.tracer_disk() && body.mass == 0.0;
+            const std::array<float, 4> color = selected || (scene_.tracer_disk() && primary && !tracer)
+                ? std::array {1.0f, 0.83f, 0.42f, 1.0f}
+                : std::array {0.34f, 0.65f, 0.97f, 1.0f};
+            if (body.particle)
+            {
+                if (scene_.smooth_debris())
+                    surface_.push_back({body.position.x, body.position.y, body.radius * 3.0});
+                else
+                    discs_.push_back({body.position.x, body.position.y, body.radius,
+                                      {0.96f, 0.69f, 0.39f, 1.0f}, ImGui::GetIO().DisplayFramebufferScale.x});
+                continue;
+            }
+            discs_.push_back({body.position.x, body.position.y, body.radius, color,
+                              (tracer ? 1.2 : 3.0) * ImGui::GetIO().DisplayFramebufferScale.x});
 
-            const auto position = screen(body.position);
             if (selected)
-                draw->AddCircle(position, static_cast<float>(std::max(5.0, body.radius * camera_.zoom + 4.0)),
+                draw->AddCircle(screen(body.position), static_cast<float>(std::max(5.0, body.radius * camera_.zoom + 4.0)),
                                 IM_COL32(255, 214, 118, 220), 0, 1.5f);
             if (trails_)
-            {
-                for (std::size_t i = 1; i < body.history.size(); ++i)
-                {
-                    const float t = static_cast<float>(i) / static_cast<float>(body.history.size());
-                    draw->AddLine(screen(body.history[i - 1] + offset), screen(body.history[i] + offset),
-                                  IM_COL32(60, 135, 255, static_cast<int>(25 + 165 * t)), 0.8f + t * 1.3f);
-                }
-            }
+                draw_trail(body.history, 190);
             if (force_lines_ && body.mass > 0)
             {
-                const auto force = acceleration(body.position, scene_.bodies(), scene_.gravity, scene_.softening(), body.id)
+                const auto force = acceleration(body.position, scene_.bodies(), scene_.gravity(), scene_.softening(), body.id)
                     * body.mass;
                 const double magnitude = std::sqrt(force.squared_length());
                 if (magnitude > 0 && std::isfinite(magnitude))
                 {
-                    const double footprint = scene_.accretion() && !primary ? 3.0 * body.radius : body.radius;
-                    const double start = std::max(3.0, footprint * camera_.zoom) + 3.0;
+                    const double start = std::max(3.0, body.radius * camera_.zoom) + 3.0;
                     const double length = std::min(86.0, 18.0 + 9.0 * std::log1p(magnitude));
                     const Point direction = force * (1.0 / (magnitude * camera_.zoom));
                     draw_arrow(*draw, screen(body.position + direction * start),
                                screen(body.position + direction * (start + length)), IM_COL32(255, 166, 91, 240), 2.0f);
                 }
             }
+        }
+        if (trails_)
+            for (const auto& history : scene_.former_trails())
+                draw_trail(history, 68);
+        for (const Clump& clump : scene_.clumps())
+        {
+            if (trails_)
+                draw_trail(clump.history, 225);
+            if (clump.id == selected_)
+                draw->AddCircle(screen(clump.position), static_cast<float>(std::max(5.0, clump.radius * camera_.zoom + 4.0)),
+                                IM_COL32(255, 214, 118, 220), 0, 1.5f);
         }
 
         if (placing_ && ImGui::IsMousePosValid() && (!ImGui::GetIO().WantCaptureMouse || anchor_))

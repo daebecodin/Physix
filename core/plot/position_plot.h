@@ -33,7 +33,7 @@ namespace Physix::Plot {
     {
         std::optional<std::array<float, 3>> color {}; ///< Red, green, and blue in [0, 1].
         std::string label {}; ///< Text displayed next to the point.
-        std::string tooltip {}; ///< Hover text on supported Gnuplot terminals.
+        std::string tooltip {}; ///< Extra text in a particle's hover tooltip.
         std::string legend_label {}; ///< Legend entry, with the point label as the fallback.
     };
 
@@ -50,7 +50,7 @@ namespace Physix::Plot {
         bool filled = true;
         float azimuth = 40.0f; ///< 3D view azimuth in degrees.
         float elevation = 35.0f; ///< 3D view elevation in degrees.
-        std::vector<PointStyle> points {}; ///< One style per particle in insertion order, or empty for defaults.
+        std::vector<PointStyle> points {}; ///< Marker and legend metadata in particle insertion order.
         /// XYZ offset from the plot center toward the camera. Overrides the angles in 3D.
         std::optional<std::array<float, 3>> camera_offset {};
         Backend backend = Backend::Default;

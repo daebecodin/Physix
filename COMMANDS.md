@@ -109,10 +109,30 @@ window. Each workspace has the same **Create**, **Inspect**, and **Options**
 controls. Press `C` to arm placement and drag back from the spawn point to set
 launch velocity. The white arrow shows the direction the body will travel.
 Outside placement mode, click-drag the canvas to pan and click a body to inspect
-it. The **Inspect** dropdown switches the highlighted body. Right-click deletes
-a body, and Space pauses the scene. Drag the **Inspect** or stats panel by its
+it. The **Inspect** dropdown next to **Create** switches the highlighted body.
+Right-click deletes a body, and Space pauses the scene. Drag the **Inspect** or stats panel by its
 title bar to move it. Toggle the background grid in **Options → Show grid**. Press `H` to
 open the keymaps and pause the scene until the panel closes.
+
+Choose **Presets → Tidal disruption** to see an asteroid shed clumps during a
+close pass. To launch your own, check **Particle body (200 particles)** in
+**Create** and set its total mass and radius. A solid absorbs particles that hit
+it. Debris particles bounce with energy loss and can stay together as a clump.
+In **Inspect**, a clump shows its member count, total mass, and center-of-mass
+motion. **Trails** shows one line per clump. When membership splits or joins,
+new trails begin and the earlier paths remain visible in a dimmer color.
+
+In a [plot build](#release-plots-only), build and run `debris_playback` to plot
+the same tidal encounter. Pass `--moon-disk` to plot the loose debris disk
+instead. Playback supports changing particle counts as solids absorb debris.
+
+To simulate a collisionless swarm, open **Barnes-Hut**, set **Tracer count**,
+and choose **Load tracer disk**. The default is 4,096 particles. Each tracer
+starts on a circular orbit around a compact central mass and contributes
+zero gravity. Enter the count directly and use **Create** to add more bodies.
+The menu switches between **Direct** and **Barnes-Hut** gravity
+and sets the tree's opening angle. The disk records a trail for the tracer
+you select.
 
 While you aim, live stepping pauses in that workspace. The preview advances a
 copy of the current bodies and the launch candidate using the chosen integrator.
@@ -199,19 +219,68 @@ with `--config Release` on the build command and `-C Release` on the test
 command. For example, the plots executables are typically in
 `build/plots-release/Release/`.
 
-## Rebuild after changing code
+## Build and run individual demos
 
-CMake saves the configuration in each build directory. Rerun the matching
-`cmake --build` command after editing source files. To rebuild and run just the
-adaptive integrator comparison, use the command for your build mode.
+Each command builds only the named target and launches it after a successful
+build. Configure [Release plots](#release-plots-only) for the six plotting
+demos or [Release SDL](#release-sdl-only) for the two SDL programs. For a
+regular build, replace both occurrences of `build/plots-release` with
+`build/plots`, or both occurrences of `build/sdl-release` with `build/sdl`.
+If you configured [both features](#release-plots-and-sdl), use
+`build/full-release` for either set of targets.
+
+### 2D Solar System
 
 ```sh
-# Regular plots build
-cmake --build build/plots --target adaptive_integrator_comparison --parallel 4 && ./build/plots/adaptive_integrator_comparison
-
-# Release plots build
-cmake --build build/plots-release --target adaptive_integrator_comparison --parallel 4 && ./build/plots-release/adaptive_integrator_comparison
+cmake --build build/plots-release --target initial_positions_2D --parallel 6 && \
+./build/plots-release/initial_positions_2D
 ```
 
-For another demo, use its executable name in both parts of the command. To
-launch an existing executable again, run it directly.
+### 3D Solar System
+
+```sh
+cmake --build build/plots-release --target initial_positions_3D --parallel 6 && \
+./build/plots-release/initial_positions_3D
+```
+
+### Fixed-step integrator comparison
+
+```sh
+cmake --build build/plots-release --target fixed_step_comparison --parallel 6 && \
+./build/plots-release/fixed_step_comparison
+```
+
+### Fixed-step and adaptive integrator comparison
+
+```sh
+cmake --build build/plots-release --target integrator_comparison --parallel 6 && \
+./build/plots-release/integrator_comparison
+```
+
+### Adaptive integrator comparison
+
+```sh
+cmake --build build/plots-release --target adaptive_integrator_comparison --parallel 6 && \
+./build/plots-release/adaptive_integrator_comparison
+```
+
+### Asteroid belt playback
+
+```sh
+cmake --build build/plots-release --target asteroid_belt --parallel 6 && \
+./build/plots-release/asteroid_belt
+```
+
+### SDL moon-formation renderer demo
+
+```sh
+cmake --build build/sdl-release --target renderer_demo --parallel 6 && \
+./build/sdl-release/renderer_demo
+```
+
+### Standalone Physix SDL app
+
+```sh
+cmake --build build/sdl-release --target physix_sdl --parallel 6 && \
+./build/sdl-release/physix_sdl
+```

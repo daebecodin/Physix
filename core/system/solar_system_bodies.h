@@ -2,6 +2,7 @@
 
 #include "constants/solar_system_constants.h"
 #include "particle.h"
+#include <array>
 
 /**
  * @file
@@ -64,6 +65,10 @@ namespace Physix::InitialConditions {
     inline const ParticleInitialConditions Neptune =
     {
         "Neptune", NEPTUNE_MASS, NEPTUNE_RADIUS, NEPTUNE_POSITION, NEPTUNE_VELOCITY
+    };
+
+    inline const std::array SolarSystem {
+        Sun, Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune
     };
 
     /// Initial conditions for the Moon.

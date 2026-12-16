@@ -1,6 +1,20 @@
+set(physix_scene_sources
+    "${PHYSIX_ROOT}/render/app/workspace_scene.cpp"
+    "${PHYSIX_ROOT}/render/app/scene_presets.cpp"
+)
+
 add_executable(physix_sdl
     "${PHYSIX_ROOT}/render/app/main.cpp"
     "${PHYSIX_ROOT}/render/app/workspace.cpp"
-    "${PHYSIX_ROOT}/render/app/gravity_scene.cpp"
+    ${physix_scene_sources}
 )
 target_link_libraries(physix_sdl PRIVATE physix_sdl_renderer physix_imgui)
+
+if(BUILD_TESTING)
+    physix_add_executable(workspace_scene_tests SOURCES
+        "${PHYSIX_ROOT}/tests/workspace_scene_test.cpp"
+        ${physix_scene_sources}
+    )
+    target_include_directories(workspace_scene_tests PRIVATE "${PHYSIX_ROOT}/render/app")
+    add_test(NAME workspace_scene COMMAND workspace_scene_tests)
+endif()

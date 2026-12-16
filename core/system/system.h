@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 #include "gravity_solver.h"
+#include "debris.h"
 #include "plot/position_plot.h"
 #include "solar_system_bodies.h"
 #include "math/energy.h"
@@ -131,6 +132,7 @@ class System
             math::checkedSofteningSquared(length);
             gravity_softening_ = length;
         }
+        double gravity_softening() const { return gravity_softening_; }
 
         /**
          * @brief Sets the Barnes–Hut threshold for accepting distant cells.
@@ -139,6 +141,7 @@ class System
          * @throws std::invalid_argument If the threshold is negative or nonfinite.
          */
         void set_barnes_hut_opening_angle(double opening_angle);
+        double barnes_hut_opening_angle() const { return barnes_hut_opening_angle_; }
 
         /**
          * @brief Reads the current simulation time.
@@ -158,8 +161,23 @@ class System
          */
         ParticleId add(const ParticleInitialConditions& p);
 
-        /** @brief Removes a body or gas particle by ID. Returns false for an unknown ID. */
+        /** @brief Adds a massive particle that bounces against debris and can be absorbed by solids. */
+        ParticleId add_debris(const ParticleInitialConditions& particle);
+
+        bool is_debris(ParticleId id) const
+        {
+            return !debris_slots_.empty() && std::ranges::binary_search(debris_slots_, particles.slotFor(id));
+        }
+
+        /** @brief Removes a particle by ID. Returns false for an unknown ID. */
         bool erase(ParticleId id);
+
+        /** @brief Borrows the accepted particle state for a live view. */
+        const ParticleBatch& particle_batch() const { return particles; }
+
+        /** @brief Applies an update to the mechanical state of a particle with a stable ID. */
+        void set_particle_state(ParticleId id, const std::array<double, 3>& position,
+                                const std::array<double, 3>& velocity, double mass, double radius);
 
         /** @brief Returns the accepted position of a particle by ID. */
         std::array<double, 3> position(ParticleId id) const { return particles.position(id); }
@@ -175,6 +193,13 @@ class System
          * specific internal energy is not finite and nonnegative.
          */
         ParticleId add_gas(const GasInitialConditions& gas);
+
+        /** @brief Returns whether the particle has an SPH thermal state. */
+        bool is_gas(ParticleId id) const
+        {
+            return !gas_.empty() &&
+                   std::ranges::binary_search(gas_, particles.slotFor(id), {}, &GasState::particle_slot);
+        }
 
         /** @brief Copies non-gas bodies in particle-slot order. */
         std::vector<BodySample> sample_bodies() const;
@@ -273,6 +298,9 @@ class System
 
         std::vector<GasState> gas_;
         std::shared_ptr<const sph::Solver> sph_solver_;
+        std::vector<std::size_t> debris_slots_;
+
+        std::vector<Physix::Debris::ContactParticle> resolve_debris(std::span<double> state) const;
 
         /**
          * @brief Gathers SPH particles from an accepted or trial packed state.
@@ -478,6 +506,26 @@ inline ParticleId System<Real>::add(const ParticleInitialConditions& p)
 }
 
 template <class Real>
+inline ParticleId System<Real>::add_debris(const ParticleInitialConditions& particle)
+{
+    const auto finite = [](double value) { return std::isfinite(value); };
+    if (!finite(particle.mass) || particle.mass <= 0.0 || !finite(particle.radius) || particle.radius <= 0.0 ||
+        !std::ranges::all_of(particle.position, finite) || !std::ranges::all_of(particle.velocity, finite))
+        throw std::invalid_argument("Debris requires finite coordinates and positive mass and radius.");
+
+    debris_slots_.push_back(size());
+    try
+    {
+        return add(particle);
+    }
+    catch (...)
+    {
+        debris_slots_.pop_back();
+        throw;
+    }
+}
+
+template <class Real>
 inline bool System<Real>::erase(ParticleId id)
 {
     const auto slot = particles.erase(id);
@@ -488,6 +536,10 @@ inline bool System<Real>::erase(ParticleId id)
     for (auto& gas : gas_)
         if (gas.particle_slot > *slot)
             --gas.particle_slot;
+    std::erase(debris_slots_, *slot);
+    for (auto& debris_slot : debris_slots_)
+        if (debris_slot > *slot)
+            --debris_slot;
     return true;
 }
 
@@ -510,6 +562,21 @@ inline ParticleId System<Real>::add_gas(const GasInitialConditions& gas)
         gas_.pop_back();
         throw;
     }
+}
+
+template <class Real>
+inline void System<Real>::set_particle_state(ParticleId id, const std::array<double, 3>& position,
+                                             const std::array<double, 3>& velocity, double mass, double radius)
+{
+    const auto finite = [](double value) { return std::isfinite(value); };
+    if (!finite(mass) || mass < 0.0 || !finite(radius) || radius < 0.0 ||
+        !std::ranges::all_of(position, finite) || !std::ranges::all_of(velocity, finite))
+        throw std::invalid_argument("Particle state needs finite coordinates and nonnegative mass and radius.");
+    if (mass == 0.0 && is_gas(id))
+        throw std::invalid_argument("Gas requires positive mass.");
+    if ((mass == 0.0 || radius == 0.0) && is_debris(id))
+        throw std::invalid_argument("Debris requires positive mass and radius.");
+    particles.setState(id, position, velocity, mass, radius);
 }
 
 template <class Real>
@@ -628,15 +695,7 @@ inline System<Real> System<Real>::build_preset(const Preset preset)
                 return build(particles, G, C);
             }
         case Preset::SolarSystem:
-            {
-                const std::array particles
-                {
-                    initial::Sun, initial::Mercury, initial::Venus, initial::Earth,
-                    initial::Mars, initial::Jupiter, initial::Saturn, initial::Uranus,
-                    initial::Neptune
-                };
-                return build(particles, G, C);
-            }
+            return build(initial::SolarSystem, G, C);
     }
 
     throw std::invalid_argument("Unknown initial-condition preset.");
@@ -830,6 +889,43 @@ inline math::StepResult System<Real>::integrate_packed_state(std::span<double> s
 }
 
 template <class Real>
+inline std::vector<Physix::Debris::ContactParticle> System<Real>::resolve_debris(std::span<double> state) const
+{
+    using Physix::Debris::ContactParticle;
+    using Physix::Debris::Kind;
+    const auto count = size();
+    const auto xyz_size = 3 * count;
+    const auto x = particles.x(), y = particles.y(), z = particles.z();
+    const auto masses = particles.masses(), radii = particles.radii();
+    std::vector<ContactParticle> contacts;
+    contacts.reserve(count);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const auto pos = 3 * i;
+        const auto vel = xyz_size + pos;
+        contacts.push_back({{x[i], y[i], z[i]}, {state[pos], state[pos + 1], state[pos + 2]},
+                            {state[vel], state[vel + 1], state[vel + 2]}, masses[i], radii[i]});
+    }
+    for (const auto slot : debris_slots_)
+        contacts[slot].kind = Kind::Debris;
+    for (const auto& gas : gas_)
+        contacts[gas.particle_slot].kind = Kind::Gas;
+    Physix::Debris::resolve_contacts(contacts);
+
+    const auto finite = [](double value) { return std::isfinite(value); };
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const auto& contact = contacts[i];
+        if (!finite(contact.mass) || !finite(contact.radius) || !std::ranges::all_of(contact.position, finite) ||
+            !std::ranges::all_of(contact.velocity, finite))
+            throw std::domain_error("Resolved debris state must be finite.");
+        std::ranges::copy(contact.position, state.subspan(3 * i).begin());
+        std::ranges::copy(contact.velocity, state.subspan(xyz_size + 3 * i).begin());
+    }
+    return contacts;
+}
+
+template <class Real>
 inline math::StepResult System<Real>::step_batch(Real dt, const math::Integrator& integrator, const sph::Solver* solver)
 {
     const auto xyz_size = 3 * size();
@@ -839,16 +935,38 @@ inline math::StepResult System<Real>::step_batch(Real dt, const math::Integrator
     const std::span<const double> updated(state);
     const auto updated_energy = updated.subspan(mechanical_size);
     const Real next_time = new_time(t_, result.dt_used);
-    if (next_time == t_ || !std::isfinite(next_time) || (!gas_.empty() && next_time < t_))
+    if (next_time == t_ || !std::isfinite(next_time) ||
+        ((!gas_.empty() || !debris_slots_.empty()) && next_time < t_))
         throw std::invalid_argument("new_time invalid");
 
     if (!gas_.empty() && !valid_gas_state(updated, mechanical_size))
         throw std::domain_error("Accepted SPH state must be finite with nonnegative internal energy.");
+    if (gas_.empty() && !std::ranges::all_of(updated, [](double value) { return std::isfinite(value); }))
+        throw std::domain_error("Accepted particle state must be finite.");
 
-    // Commit positions, velocities, and gas energies together after validating the accepted step.
+    std::vector<Physix::Debris::ContactParticle> contacts;
+    std::vector<ParticleId> ids;
+    if (!debris_slots_.empty())
+    {
+        contacts = resolve_debris(state);
+        ids = particles.ids();
+    }
+
+    // Validate the integrated and resolved state before committing to the batch.
     particles.setState(updated.first(xyz_size), updated.subspan(xyz_size, xyz_size));
     for (std::size_t i = 0; i < gas_.size(); ++i)
         gas_[i].internal_energy = updated_energy[i];
+
+    const auto masses = particles.masses(), radii = particles.radii();
+    for (std::size_t i = 0; i < contacts.size(); ++i)
+    {
+        const auto& contact = contacts[i];
+        if (contact.kind == Physix::Debris::Kind::Solid && (contact.mass != masses[i] || contact.radius != radii[i]))
+            particles.setState(ids[i], contact.position, contact.velocity, contact.mass, contact.radius);
+    }
+    for (std::size_t i = 0; i < contacts.size(); ++i)
+        if (contacts[i].kind == Physix::Debris::Kind::Debris && contacts[i].mass == 0.0)
+            erase(ids[i]);
 
     t_ = next_time;
 

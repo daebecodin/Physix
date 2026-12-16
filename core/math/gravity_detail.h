@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <span>
 #include <stdexcept>
+#include <vector>
 
 namespace math
 {
@@ -91,24 +92,22 @@ namespace math
                               MasslessSources masslessSources,
                               PositionAt positionAt, MassAt massAt, Store store)
     {
+        std::vector<std::size_t> sources;
+        for (std::size_t j = 0; j < count; ++j)
+            if (masslessSources == MasslessSources::Include || massAt(j) != Real{})
+                sources.push_back(j);
         for (std::size_t i = 0; i < count; ++i)
         {
             const auto target = positionAt(i);
             std::array<Real, 3> acceleration{};
-            for (std::size_t j = 0; j < count; ++j)
+            for (const auto j : sources)
             {
                 if (i == j)
                 {
                     continue;
                 }
 
-                const Real sourceMass = massAt(j);
-                if (masslessSources == MasslessSources::Skip && sourceMass == Real{})
-                {
-                    continue;
-                }
-
-                const auto contribution = pointMassAcceleration(target, positionAt(j), G * sourceMass, softeningSquared);
+                const auto contribution = pointMassAcceleration(target, positionAt(j), G * massAt(j), softeningSquared);
                 for (std::size_t axis = 0; axis < acceleration.size(); ++axis)
                 {
                     acceleration[axis] += contribution[axis];

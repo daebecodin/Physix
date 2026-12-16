@@ -51,6 +51,8 @@ if(NOT TARGET physix)
         "${PHYSIX_ROOT}/core/sph/sampling.cpp"
         "${PHYSIX_ROOT}/core/sph/sph.cpp"
         "${PHYSIX_ROOT}/core/system/gravity_solver.cpp"
+        "${PHYSIX_ROOT}/core/system/debris.cpp"
+        "${PHYSIX_ROOT}/core/system/debris_presets.cpp"
     )
 
     target_include_directories(physix PUBLIC

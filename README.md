@@ -119,13 +119,18 @@ ctest --test-dir build/headless --output-on-failure
 ### Standalone SDL app
 
 Build and run [`physix_sdl`](COMMANDS.md#sdl-only) for an interactive, top-down
-workspace. The **Presets** menu offers **Empty workspace**, **Binary orbit**,
-and **Moon-forming disk**. You can place and launch bodies, inspect or delete
-them, switch integrators, and view predicted paths and recorded trails. Press
-`H` for keymaps.
+workspace. Use **Presets → Tidal disruption** to follow a 200-particle rubble
+pile through a close pass, or **Moon-forming disk** to start with loose debris.
+The **Create** menu lets you launch a solid or a particle body. With **Trails**
+enabled, each clump has one center-of-mass trail, including lone particles.
+Click a particle to inspect its current clump. Press `H` for keymaps.
 
-[`renderer_demo`](demos/renderer.cpp) is a separate moon-accretion demo. The
-moon scenes use softened gravity and inelastic mergers. For a custom view of
+The **Barnes-Hut** menu selects the gravity solver and opening angle. Use
+**Load tracer disk** to orbit thousands of equal-size, massless particles
+around a compact primary.
+
+[`renderer_demo`](demos/renderer.cpp) is a separate moon-accretion demo that
+uses softened gravity and inelastic mergers. For a custom view of
 your own `System`, use [`RenderApp`](render/render_app.h) and
 [`SystemRenderer`](render/system_renderer.h). These views can also display SPH
 samples as colored particles or a smooth surface.
@@ -148,6 +153,11 @@ overloads. `Backend::Default` selects ImPlot3D when enabled and Matplot++
 in a Matplot++-only build. With ImPlot3D, `Dimension::TwoD` displays a
 top-down XY projection, and grouped plots appear in tabs. Call the plotting
 functions on the main thread and close the window to return.
+
+Orbit tabs have playback controls for stepping through the recorded positions.
+Click a body in the legend to show or hide it, or hover over its marker to
+inspect the saved position. Use **View options** to adjust the legend or set
+the 3D rotation. Right-drag inside a 3D plot to rotate it directly.
 
 ### Plot demos
 

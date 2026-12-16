@@ -60,6 +60,14 @@ double ParticleBatch::mass(const ParticleId& pId) const
     return masses_.at(slot);
 }
 
+std::vector<ParticleId> ParticleBatch::ids() const
+{
+    std::vector<ParticleId> ids(batchSize());
+    for (const auto& [id, slot] : batch_)
+        ids[slot] = ParticleId{id};
+    return ids;
+}
+
 std::array<double, 3> ParticleBatch::position(const ParticleId& pId) const
 {
     std::array<double, 3> pos_arr {};
@@ -100,6 +108,15 @@ void ParticleBatch::setState(const ParticleId& pId, const std::array<double, 3>&
     vy_.at(p_slot) = (vy);
     vz_.at(p_slot) = (vz);
 
+}
+
+void ParticleBatch::setState(ParticleId id, const std::array<double, 3>& pos, const std::array<double, 3>& vel,
+                             double mass, double radius)
+{
+    const auto slot = slotFor(id);
+    setState(id, pos, vel);
+    masses_[slot] = mass;
+    radii_[slot] = radius;
 }
 
 std::span<const double> ParticleBatch::masses() const

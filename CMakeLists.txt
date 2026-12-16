@@ -40,6 +40,7 @@ if(PHYSIX_ENABLE_MATPLOT OR PHYSIX_ENABLE_IMPLOT3D)
     physix_add_executable(integrator_comparison SOURCES demos/integrator_comparison.cpp)
     physix_add_executable(adaptive_integrator_comparison SOURCES demos/adaptive_integrator_comparison.cpp)
     physix_add_executable(asteroid_belt SOURCES demos/asteroid_belt.cpp)
+    physix_add_executable(debris_playback SOURCES demos/debris_playback.cpp)
 endif()
 
 target_sources(physix PRIVATE core/plot/plot_runs.cpp core/plot/animation.cpp)

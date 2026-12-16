@@ -5,13 +5,12 @@
 #include "integrators/leapfrog.h"
 #include "integrators/rk4.h"
 #include "plot/position_plot.h"
+#include "plot/plot_runs.h"
 #include "system/system.h"
-#include "plot/trajectory.h"
 #include "integrators/euler.h"
 #include "system/simulation.h"
-#include "plot/paths.h"
-#include <string_view>
-#include <vector>
+#include <array>
+#include <format>
 
 int main() 
 {
@@ -41,7 +40,6 @@ int main()
             .save_every = save_every
 
     };
-    const auto plot1 = record_position(sys_euler);
 
     const RecordParams sys_leapfrog 
     {
@@ -52,7 +50,6 @@ int main()
             . steps = y200, 
             .save_every = save_every
     };
-    const auto plot2 = record_position(sys_leapfrog);
 
     const RecordParams sys_rk4
     {
@@ -63,16 +60,8 @@ int main()
             .steps = y200,  
             .save_every = save_every
     };
-    const auto plot3 = record_position(sys_rk4);
-
-    // paths for current particle count
-    const auto path1 = Physix::Plot::make_paths(plot1.snapshots);
-    const auto path2 = Physix::Plot::make_paths(plot2.snapshots);
-    const auto path3 = Physix::Plot::make_paths(plot3.snapshots);
-
-    // plot data
-    const std::vector<std::vector<Physix::Plot::Trajectory>> plots {path1, path2, path3};
-    const std::vector<std::string_view> names {sys_euler.name, sys_leapfrog.name, sys_rk4.name};
+    const std::array runs {record_position(sys_euler), record_position(sys_leapfrog), record_position(sys_rk4)};
+    const std::array names {sys_euler.name, sys_leapfrog.name, sys_rk4.name};
 
     // plotting options
     Physix::Plot::Options options;
@@ -81,11 +70,15 @@ int main()
     options.y_label = "y (AU)";
     options.z_label = "z (AU)";
     options.camera_offset  = std::array{2.0f, -3.0f, 7.0f};
+    options.show_legend = true;
+    for (const auto& body : Physix::InitialConditions::SolarSystem)
+        options.points.push_back({.label = body.name, .tooltip = std::format("Mass {:.6g} solar masses", body.mass)});
 
     // Plot
-    Physix::Plot::plot(names, plots, options);
+    Physix::Plot::plot(names, runs, options);
 
 
     return 0;
 
 }
+

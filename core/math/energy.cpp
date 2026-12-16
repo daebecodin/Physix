@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <stdexcept>
+#include <vector>
 
 namespace math
 {
@@ -31,12 +32,21 @@ namespace math
         auto vy = batch.vy();
         auto vz = batch.vz();
 
+        std::vector<std::size_t> massive;
         for (std::size_t i = 0; i < masses.size(); ++i)
         {
+            if (masses[i] == 0.0)
+                continue;
             kinetic_energy += 0.5 * masses[i] * squaredMagnitude(vx[i], vy[i], vz[i]);
+            massive.push_back(i);
+        }
 
-            for (std::size_t j = i + 1; j < masses.size(); ++j)
+        for (std::size_t first = 0; first < massive.size(); ++first)
+        {
+            const auto i = massive[first];
+            for (std::size_t second = first + 1; second < massive.size(); ++second)
             {
+                const auto j = massive[second];
                 auto x_diff = x[j] - x[i];
                 auto y_diff = y[j] - y[i];
                 auto z_diff = z[j] - z[i];

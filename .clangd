@@ -1,10 +1,10 @@
 CompileFlags:
-  CompilationDatabase: build
+  CompilationDatabase: build/release/both
 ---
 If:
-  PathMatch: '(render/.*|demo/renderer\.cpp)'
+  PathMatch: 'render/.*'
 CompileFlags:
-  CompilationDatabase: build/sdl-release
+  CompilationDatabase: build/release/sdl
 ---
 If:
   PathMatch: '.*\.h'

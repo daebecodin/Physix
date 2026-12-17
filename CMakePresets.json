@@ -1,0 +1,201 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 27,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "PHYSIX_ENABLE_IMPLOT3D": false,
+        "PHYSIX_ENABLE_MATPLOT": false,
+        "PHYSIX_ENABLE_SDL_GPU": false
+      }
+    },
+    {
+      "name": "release-mode",
+      "inherits": "base",
+      "hidden": true,
+      "cacheVariables": {
+        "BUILD_TESTING": true
+      }
+    },
+    {
+      "name": "prod-mode",
+      "inherits": "base",
+      "hidden": true,
+      "cacheVariables": {
+        "BUILD_TESTING": false
+      }
+    },
+    {
+      "name": "gui-dependencies",
+      "hidden": true,
+      "cacheVariables": {
+        "PHYSIX_IMGUI_SOURCE_DIR": "${sourceDir}/build/_tools/imgui-1.92.6"
+      }
+    },
+    {
+      "name": "plot-feature",
+      "inherits": "gui-dependencies",
+      "hidden": true,
+      "cacheVariables": {
+        "PHYSIX_ENABLE_IMPLOT3D": true,
+        "PHYSIX_IMPLOT3D_SOURCE_DIR": "$penv{HOME}/gh-clones/implot3d"
+      }
+    },
+    {
+      "name": "sdl-feature",
+      "inherits": "gui-dependencies",
+      "hidden": true,
+      "cacheVariables": {
+        "PHYSIX_ENABLE_SDL_GPU": true,
+        "PHYSIX_SHADERCROSS": "${sourceDir}/build/_tools/SDL3_shadercross/bin/shadercross"
+      }
+    },
+    {
+      "name": "release-none",
+      "inherits": [
+        "release-mode"
+      ],
+      "binaryDir": "${sourceDir}/build/release/none"
+    },
+    {
+      "name": "release-plot",
+      "inherits": [
+        "plot-feature",
+        "release-mode"
+      ],
+      "binaryDir": "${sourceDir}/build/release/plot"
+    },
+    {
+      "name": "release-sdl",
+      "inherits": [
+        "sdl-feature",
+        "release-mode"
+      ],
+      "binaryDir": "${sourceDir}/build/release/sdl"
+    },
+    {
+      "name": "release-both",
+      "inherits": [
+        "plot-feature",
+        "sdl-feature",
+        "release-mode"
+      ],
+      "binaryDir": "${sourceDir}/build/release/both"
+    },
+    {
+      "name": "prod-none",
+      "inherits": [
+        "prod-mode"
+      ],
+      "binaryDir": "${sourceDir}/build/prod/none"
+    },
+    {
+      "name": "prod-plot",
+      "inherits": [
+        "plot-feature",
+        "prod-mode"
+      ],
+      "binaryDir": "${sourceDir}/build/prod/plot"
+    },
+    {
+      "name": "prod-sdl",
+      "inherits": [
+        "sdl-feature",
+        "prod-mode"
+      ],
+      "binaryDir": "${sourceDir}/build/prod/sdl"
+    },
+    {
+      "name": "prod-both",
+      "inherits": [
+        "plot-feature",
+        "sdl-feature",
+        "prod-mode"
+      ],
+      "binaryDir": "${sourceDir}/build/prod/both"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "release-none",
+      "configurePreset": "release-none"
+    },
+    {
+      "name": "release-plot",
+      "configurePreset": "release-plot"
+    },
+    {
+      "name": "release-sdl",
+      "configurePreset": "release-sdl"
+    },
+    {
+      "name": "release-both",
+      "configurePreset": "release-both"
+    },
+    {
+      "name": "prod-none",
+      "configurePreset": "prod-none"
+    },
+    {
+      "name": "prod-plot",
+      "configurePreset": "prod-plot"
+    },
+    {
+      "name": "prod-sdl",
+      "configurePreset": "prod-sdl"
+    },
+    {
+      "name": "prod-both",
+      "configurePreset": "prod-both"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "release-none",
+      "configurePreset": "release-none",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "release-plot",
+      "configurePreset": "release-plot",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "release-sdl",
+      "configurePreset": "release-sdl",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "release-both",
+      "configurePreset": "release-both",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error"
+      }
+    }
+  ]
+}

@@ -4,6 +4,7 @@
 # Build artifacts
 build/
 cmake-build-*/
+/cmake-build-debug
 
 # Manually compiled executables
 out

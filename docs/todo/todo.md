@@ -38,7 +38,7 @@
 ## Visualization
 
 - [x] Add Matplot++ playback for saved positions and a top-down SDL workspace
-  with Empty workspace, Binary orbit, and Moon-forming disk presets.
+  with Binary orbit, Tracer disk, Tidal disruption, and Asteroid Belt presets.
 - [ ] Add an option to hide plot axis labels while keeping the default visible.
 - [ ] Add a live 3D SDL view for experiments where vertical structure matters.
 

@@ -13,10 +13,10 @@ plots or the standalone SDL3 workspace.
 
 1. **Set up** a system with [`System<double>::Builder`](core/system/system.h)
    or `System::build()` and your own particle masses, positions, and velocities.
-   Use the [preset catalog](demo/presets/catalog.h) and `Physix::Demo::build_preset(Preset, PresetOptions)` to build any of the nine systems.
-   Use `System::build_preset()` for Sun–Earth, Earth–Moon, or the Sun and eight
-   planets. The
-   [presets](core/constants/solar_system_constants.h) use JPL Horizons state
+   Use the [preset catalog](demo/presets/catalog.h) to find systems available in
+   the SDL app, or `System<double>::build_preset(Preset::SolarSystem)` for the
+   Sun and eight planets. The
+   [Solar System initial conditions](core/constants/solar_system_constants.h) use JPL Horizons state
    vectors for January 1, 2026 at 00:00 TDB, in AU, days, and solar masses.
    Custom systems supply a gravitational constant that matches their units.
 2. **Run** with Forward Euler, kick–drift–kick Leapfrog, fourth-order
@@ -111,17 +111,17 @@ The guide includes regular and [Release builds](COMMANDS.md#release-builds).
 ### Headless quick start
 
 ```sh
-cmake -S . -B build/headless -DBUILD_TESTING=ON \
-  -DPHYSIX_ENABLE_IMPLOT3D=OFF -DPHYSIX_ENABLE_MATPLOT=OFF -DPHYSIX_ENABLE_SDL_GPU=OFF
-cmake --build build/headless --parallel 4
-ctest --test-dir build/headless --output-on-failure
+cmake --preset release-none
+cmake --build --preset release-none --parallel 4
+ctest --preset release-none
 ```
 
 ### Standalone SDL app
 
 Build and run [`physix_sdl`](COMMANDS.md#sdl-only) for an interactive, top-down
-workspace. Use **Presets → Tidal disruption** to follow a 200-particle rubble
-pile through a close pass, or **Moon-forming disk** to start with loose debris.
+workspace. The **Presets** menu offers **Binary orbit**, **Tracer disk**,
+**Tidal disruption**, and **Asteroid Belt**. Tidal disruption follows a
+200-particle rubble pile through a close pass.
 The **Create** menu lets you launch a solid or a particle body. With **Trails**
 enabled, each clump has one center-of-mass trail, including lone particles.
 Click a particle to inspect its current clump. Press `H` for keymaps.
@@ -130,9 +130,7 @@ The **Barnes-Hut** menu selects the gravity solver and opening angle. Use
 **Load tracer disk** to orbit thousands of equal-size, massless particles
 around a compact primary.
 
-[`renderer_demo`](demo/renderer.cpp) is a separate moon-accretion demo that
-uses softened gravity and inelastic mergers. For a custom view of
-your own `System`, use [`RenderApp`](render/render_app.h) and
+For a custom view of your own `System`, use [`RenderApp`](render/render_app.h) and
 [`SystemRenderer`](render/system_renderer.h). These views can also display SPH
 samples as colored particles or a smooth surface.
 
@@ -164,28 +162,23 @@ the 3D rotation. Right-drag inside a 3D plot to rotate it directly.
 
 Use a [plots build](COMMANDS.md#plots-only) to run these demos with ImPlot3D.
 
-| Demo | Regular build | Release build |
-| --- | --- | --- |
-| [2D Solar System](demo/initial_positions_2D.cpp) | `./build/plots/initial_positions_2D` | `./build/plots-release/initial_positions_2D` |
-| [3D Solar System](demo/initial_positions_3D.cpp) | `./build/plots/initial_positions_3D` | `./build/plots-release/initial_positions_3D` |
-| [Fixed-step integrator comparison](demo/fixed_step_comparison.cpp) | `./build/plots/fixed_step_comparison` | `./build/plots-release/fixed_step_comparison` |
-| [Fixed-step and adaptive integrator comparison](demo/integrator_comparison.cpp) | `./build/plots/integrator_comparison` | `./build/plots-release/integrator_comparison` |
-| [Adaptive integrator comparison](demo/adaptive_integrator_comparison.cpp) | `./build/plots/adaptive_integrator_comparison` | `./build/plots-release/adaptive_integrator_comparison` |
-| [Asteroid belt playback](demo/asteroid_belt.cpp) | `./build/plots/asteroid_belt` | `./build/plots-release/asteroid_belt` |
-| [Tidal force playback](demo/debris_playback.cpp) | `./build/plots/debris_playback` | `./build/plots-release/debris_playback` |
+| Demo | Plot build |
+| --- | --- |
+| [2D Solar System](demo/initial_positions_2D.cpp) | `./build/release/plot/initial_positions_2D` |
+| [3D Solar System](demo/initial_positions_3D.cpp) | `./build/release/plot/initial_positions_3D` |
+| [Adaptive integrator comparison](demo/adaptive_integrator_comparison.cpp) | `./build/release/plot/adaptive_integrator_comparison` |
+| [Asteroid belt playback](demo/asteroid_belt.cpp) | `./build/release/plot/asteroid_belt` |
+| [Tidal force playback](demo/debris_playback.cpp) | `./build/release/plot/debris_playback` |
 
-Open any catalog entry from the SDL **Presets** menu or pass its display name at startup, for example `./build/full/physix_sdl "Solar System"`. Both position demos accept `--snapshot` followed by the same display name, for example `./build/full/initial_positions_3D --snapshot "Asteroid Belt"`. The snapshot defaults to the solar system and uses the configured plotting backend.
+Pass a preset's display name to the SDL app at startup, for example `./build/release/sdl/physix_sdl "Asteroid Belt"`.
 
-With no arguments, both Solar System demos simulate 200 years at a timestep of 0.1 days and mark
+Both Solar System demos simulate 200 years at a timestep of 0.1 days and mark
 each body's last saved position. The 2D demo compares Forward Euler and
 Leapfrog with trajectory and relative energy error plots, sampling every half
 day. The 3D demo plots trajectories for Forward Euler, Leapfrog, and RK4,
 sampling once per day.
 
-The fixed-step demo runs Euler, Leapfrog, and RK4 on the same Sun–Earth initial
-state for 3,650 days across 12 timesteps. The mixed demo compares those three
-methods and the four embedded Runge–Kutta pairs over 20 days with an initial
-timestep of 0.5 days. The adaptive demo runs the four embedded pairs on the
+The adaptive demo runs the four embedded pairs on the
 Solar System preset for 365.25 days with tolerance settings of `1e-7`,
 `1e-9`, and `1e-11` for both absolute and relative error. Each point plots the
 median integration runtime of five trials against the final relative energy error
@@ -195,8 +188,8 @@ integration loop, with the initial state copied before each trial.
 After configuring Release, this command rebuilds and runs just the adaptive comparison.
 
 ```sh
-cmake --build build/plots-release --target adaptive_integrator_comparison --parallel 4 && \
-  ./build/plots-release/adaptive_integrator_comparison
+cmake --build build/release/plot --target adaptive_integrator_comparison --parallel 4 && \
+  ./build/release/plot/adaptive_integrator_comparison
 ```
 
 ## Future improvements

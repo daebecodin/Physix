@@ -21,7 +21,8 @@ namespace Physix::Render
     {
         int width = 960;
         int height = 640;
-        SystemRenderOptions view;
+        SystemRenderOptions view {};
+        std::optional<Camera2D> camera {};
     };
 
     struct SurfaceWindowOptions
@@ -69,7 +70,7 @@ namespace Physix::Render
                 auto view = std::make_unique<Window>(create_window(title, options.width, options.height),
                                                      std::in_place_type<SystemView>, shaders_, system,
                                                      std::move(options.view));
-                return register_window(std::move(view));
+                return register_window(std::move(view), options.camera);
             }
 
             SDL_WindowID open_window(const std::string&, const System<Real>&&, WindowOptions = {}) = delete;

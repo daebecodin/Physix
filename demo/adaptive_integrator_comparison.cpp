@@ -5,14 +5,20 @@
 #include "integrators/rk4-embedded.h"
 #include "plot/diagnostics.h"
 #include "system/integrator_benchmark.h"
+#include "demo/presets/solar_system/solar_system.h"
 
 #include <array>
 #include <vector>
 
 int main()
 {
-    const auto system = System<double>::build_preset(Preset::SolarSystem);
+    const auto system = Physix::Presets::SolarSystem.build({});
     const BenchmarkUntil run{
+        /*
+         * Start with a 0.5-day proposal. All four embedded RK schemes
+         * adjust subsequent timesteps according to their error tolerances.
+         * The shared end time keeps their annual comparisons equivalent.
+         */
         .initial_dt = 0.5,
         .end_time = system.time() + 365.25,
     };

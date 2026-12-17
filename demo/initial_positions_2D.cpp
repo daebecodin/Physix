@@ -5,11 +5,16 @@
 #include <array>
 #include <cstddef>
 
-int main(int argc, char** argv)
+namespace plot =  Physix::Plot;
+int main()
 {
     constexpr std::size_t save_every = 5;
+
     const math::EulerIntegrator euler;
+
     const math::LeapfrogIntegrator leapfrog;
+
     const std::array<const math::Integrator*, 2> integrators {&euler, &leapfrog};
-    return Physix::Demo::run_initial_positions(argc, argv, Physix::Plot::Dimension::TwoD, save_every, integrators);
+
+    return Physix::Demo::run_initial_positions(plot::Dimension::TwoD, save_every, integrators);
 }

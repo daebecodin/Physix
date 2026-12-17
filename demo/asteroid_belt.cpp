@@ -7,14 +7,18 @@
 #include "demo/presets/catalog.h"
 #include "plot/animation.h"
 #include "system/simulation.h"
+#include "demo/presets/asteroid_belt/asteroid_belt.h"
+#include <string>
 
 /** @brief Sets up the belt, records its orbits, and displays the recorded frames. */
 int main()
 {
     namespace demo = Physix::Demo;
     namespace plot = Physix::Plot;
-    const auto& preset = demo::preset_info(Preset::AsteroidBelt);
-    const auto system = demo::build_preset(preset.id);
+
+    const auto& preset = Physix::Presets::AsteroidBelt;
+    const auto system = preset.build({});
+
     const math::LeapfrogIntegrator leapfrog;
 
     // Advance 20 simulated years and save one position frame per tenth of a year.
@@ -31,7 +35,13 @@ int main()
     plot::animate(history, {
         .plot = {
             .dimension = plot::Dimension::ThreeD,
-            .title = preset.name,
+                /*
+                 * ImGui and Matplot++ accepts a c-style string
+                 *
+                 * the name field is string_view type
+                 */
+
+            .title = std::string(preset.name),
             .x_label = "x (AU)",
             .y_label = "y (AU)",
             .z_label = "z (AU)",

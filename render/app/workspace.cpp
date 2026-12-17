@@ -1,10 +1,12 @@
 #include "workspace.h"
 
+#include "demo/presets/preset.h"
 #include "render_app.h"
 #include "demo/presets/catalog.h"
+#include "demo/presets/tracer_disk/tracer_disk.h"
+
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlgpu3.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -171,7 +173,7 @@ namespace Physix::Render
             }
             if (!paused_ && !anchor_ && !help_input)
             {
-                scene_.advance(std::min<double>(ImGui::GetIO().DeltaTime, 0.05), selected_);
+                selected_ = scene_.advance(std::min<double>(ImGui::GetIO().DeltaTime, 0.05), selected_);
             }
         }
         catch (const std::exception& error)
@@ -194,15 +196,7 @@ namespace Physix::Render
         Camera2D drawable_camera = camera_;
         drawable_camera.zoom *= ImGui::GetIO().DisplayFramebufferScale.x;
         renderer_.set_grid_visible(grid_);
-        if (!surface_.empty())
-        {
-            renderer_.draw_surface(surface_, drawable_camera, {.threshold = 0.18f, .color = {0.91f, 0.63f, 0.32f, 1.0f}},
-                                   background, discs_, &overlay);
-        }
-        else
-        {
-            renderer_.draw(discs_, drawable_camera, background, &overlay);
-        }
+        renderer_.draw(discs_, drawable_camera, background, &overlay);
 
         return std::exchange(new_window_, nullptr);
     }
@@ -247,7 +241,12 @@ namespace Physix::Render
         {
             for (const auto& preset : Demo::preset_catalog())
             {
-                if (ImGui::MenuItem(preset.name))
+                /*
+                 * ImGui accepts a c-style string
+                 *
+                 * the name field is string_view type
+                 */
+                if (ImGui::MenuItem(preset.name.data()))
                 {
                     load(preset);
                 }
@@ -257,7 +256,13 @@ namespace Physix::Render
             {
                 for (const auto& preset : Demo::preset_catalog())
                 {
-                    if (ImGui::MenuItem(preset.name))
+
+                /*
+                 * ImGui accepts a c-style string
+                 *
+                 * the name field is string_view type
+                 */
+                    if (ImGui::MenuItem(preset.name.data()))
                     {
                         new_window_ = &preset;
                     }
@@ -371,7 +376,7 @@ namespace Physix::Render
             ImGui::InputScalar("Tracer count", ImGuiDataType_U64, &tracer_count_);
             if (ImGui::Button("Load tracer disk"))
             {
-                load(Demo::preset_info(Preset::TracerDisk));
+                load(Presets::TracerDisk);
                 ImGui::CloseCurrentPopup();
             }
             ImGui::EndMenu();
@@ -381,7 +386,9 @@ namespace Physix::Render
             ImGui::Checkbox("Show grid", &grid_);
             ImGui::Checkbox("Draw force lines", &force_lines_);
             ImGui::Checkbox("Draw trails", &trails_);
-            slider("Timestep", scene_.dt, 0.0, 10.0, "%.4f");
+            ImGui::Checkbox("Merge solid bodies", &scene_.merge_solids);
+            slider(methods()[scene_.method()].adaptive ? "Initial timestep" : "Timestep",
+                   scene_.dt, 0.0, 10.0, "%.4f");
             double gravity = scene_.gravity();
             if (slider("Gravity G", gravity, 0.0, 1'000.0, "%.4g", ImGuiSliderFlags_Logarithmic))
             {
@@ -827,7 +834,7 @@ namespace Physix::Render
         if (anchor_ && ImGui::IsMousePosValid() && trails_ && !launch_particle_body_)
         {
             const auto velocity = launch_velocity(*anchor_, world(io.MousePos));
-            const double max_chord_error = 0.5 / camera_.zoom;
+            const double max_chord_error = 0.25 / camera_.zoom;
             preview_.update(scene_, *anchor_, velocity, launch_mass(), prediction_steps_,
                             prediction_sample_interval_, max_chord_error);
         }
@@ -841,7 +848,6 @@ namespace Physix::Render
     {
         auto* draw = ImGui::GetBackgroundDrawList();
         discs_.clear();
-        surface_.clear();
         const Point offset = scene_.trail_origin();
         const auto draw_trail = [&](const std::deque<Point>& history, int opacity) {
             for (std::size_t i = 1; i < history.size(); ++i)
@@ -862,15 +868,8 @@ namespace Physix::Render
                 : std::array {0.34f, 0.65f, 0.97f, 1.0f};
             if (body.particle)
             {
-                if (scene_.smooth_debris())
-                {
-                    surface_.push_back({body.position.x, body.position.y, body.radius * 3.0});
-                }
-                else
-                {
-                    discs_.push_back({body.position.x, body.position.y, body.radius,
-                                      {0.96f, 0.69f, 0.39f, 1.0f}, ImGui::GetIO().DisplayFramebufferScale.x});
-                }
+                discs_.push_back({body.position.x, body.position.y, body.radius,
+                                  {0.96f, 0.69f, 0.39f, 1.0f}, ImGui::GetIO().DisplayFramebufferScale.x});
                 continue;
             }
             discs_.push_back({body.position.x, body.position.y, body.radius, color,
@@ -961,7 +960,7 @@ namespace Physix::Render
 
             // ImGui clamps antialiased lines to at least one pixel. Preserve narrower world-space widths.
             draw.Flags = width < 1.0f ? flags & ~ImDrawListFlags_AntiAliasedLines : flags;
-            draw.AddLine(start, end, ImGui::ColorConvertFloat4ToU32({0.5f, 0.7f, 1.0f, opacity}), width);
+            draw.AddLine(start, end, ImGui::ColorConvertFloat4ToU32({1.0f, 1.0f, 1.0f, opacity}), width);
         }
         draw.Flags = flags;
     }

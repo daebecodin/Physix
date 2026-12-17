@@ -1,22 +1,24 @@
 #pragma once
 
 #include "demo/presets/preset.h"
-#include "system/system.h"
 #include <string_view>
 
 namespace Physix::Demo
 {
     enum class UnitSystem { Model, SolarDays, SolarYears };
 
+    /*
+     * 
+     */
     struct PresetInfo
     {
         Preset id;
-        const char* name;
+        const std::string_view name;
         double timestep = 0.4;
         double speed = 24.0;
         std::optional<std::size_t> method {};
-        bool smooth_debris {};
         bool tracer_disk {};
+        System<double> (*build)(PresetOptions) = nullptr;
         UnitSystem units = UnitSystem::Model;
     };
 

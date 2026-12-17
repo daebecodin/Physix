@@ -1,5 +1,5 @@
 /*
- * Compare fixed-step integrators on the Sun–Earth preset.
+ * Compare fixed-step integrators on a supplied system.
  */
 #include "integrators/euler.h"
 #include "integrators/leapfrog.h"
@@ -12,10 +12,8 @@
 #include <cstddef>
 #include <vector>
 
-int main()
+void run_fixed_step_comparison(const System<double>& system)
 {
-    const auto system = System<double>::build_preset(Preset::SunEarth);
-
     const math::EulerIntegrator euler;
     const math::LeapfrogIntegrator leapfrog;
     const math::RK4Integrator rk4;
@@ -25,6 +23,11 @@ int main()
         &leapfrog, &euler, &rk4
     };
 
+    /*
+     * Sweep from fine to deliberately coarse timesteps to expose the
+     * accuracy and runtime differences between Euler, Leapfrog and RK4.
+     * All steps divide the 3650-unit comparison duration exactly.
+     */
     constexpr std::array timesteps{0.025, 0.05, 0.1, 0.2, 0.4, 0.5,
                                    1.0, 2.0, 2.5, 5.0, 10.0, 12.5};
     constexpr std::size_t duration_days = 3650.0;

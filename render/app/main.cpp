@@ -1,24 +1,18 @@
+#include "app/workspace.h"
 #include "workspace_app.h"
-#include "demo/presets/catalog.h"
+#include "demo/presets/solitary/solitary_preset.h"
 
 #include <SDL3/SDL_main.h>
+#include <memory>
+#include <type_traits>
 
-int main(int argc, char** argv)
+int main(int, char**)
 {
     namespace render = Physix::Render;
-    namespace demo = Physix::Demo;
-    const auto* preset = argc == 1 ? &demo::preset_info(Preset::Binary) : demo::find_preset(argv[1]);
-    if (argc > 2 || !preset)
-    {
-        SDL_Log("Usage: physix_sdl [preset name]");
-        for (const auto& entry : demo::preset_catalog())
-        {
-            SDL_Log("  %s", entry.name);
-        }
-        return 1;
-    }
 
-    return render::run_workspace_app([preset] {
-        return std::make_unique<render::Workspace>(*preset);
-    });
+    return render::run_workspace_app([] {
+            return std::make_unique<render::Workspace>(
+                    Physix::Presets::Solitary
+            );
+            });
 }

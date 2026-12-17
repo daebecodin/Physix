@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Compares fixed-step and adaptive integrators over a shared Sun–Earth interval.
+ * @brief Compares fixed-step and adaptive integrators on a supplied system.
  */
 #include "integrators/euler.h"
 #include "integrators/leapfrog.h"
@@ -11,10 +11,15 @@
 
 #include <array>
 
-int main()
+void run_integrator_comparison(const System<double>& system)
 {
-    const auto system = System<double>::build_preset(Preset::SunEarth);
     const BenchmarkUntil run{
+        /*
+         * Use a common initial proposal of 0.5 in the supplied system's
+         * time units. Fixed-step schemes retain this step and adaptive
+         * schemes adjust it according to their tolerances. The appropriate
+         * proposal depends on the supplied system's orbital timescales.
+         */
         .initial_dt = 0.5,
         .end_time = system.time() + 20.0,
     };

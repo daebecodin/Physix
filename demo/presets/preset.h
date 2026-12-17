@@ -11,8 +11,10 @@ class System;
 
 enum class Preset
 {
-    SolarSystem, SunEarth, EarthMoon, Empty, Binary, MoonDisk, TracerDisk, TidalDisruption, AsteroidBelt
+    Solitary, Binary, SolarSystem, TracerDisk, TidalDisruption, AsteroidBelt
 };
+
+
 
 namespace Physix::Demo
 {
@@ -21,6 +23,8 @@ namespace Physix::Demo
     struct PresetOptions
     {
         std::optional<std::size_t> tracer_count {};
+        std::optional<double> inner_radius {};
+        std::optional<double> outer_radius {};
     };
 
     /** @brief Constructs a fresh system using the named preset and any count override. */

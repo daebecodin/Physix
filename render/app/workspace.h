@@ -2,6 +2,7 @@
 
 #include "disc_renderer.h"
 #include "workspace_scene.h"
+#include "core/system/system.h"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -76,7 +77,7 @@ namespace Physix::Render
             std::optional<Point> anchor_;
             const ScenePreset* new_window_ {};
             OrbitPreview preview_;
-            std::vector<Disc> discs_, surface_;
+            std::vector<Disc> discs_;
             std::string status_;
             char script_[4096] = "# body mass radius x y vx vy\nbody 100 8 0 0 0 0\nbody 1 3 70 0 0 1.2\n";
             double last_energy_ {}, next_energy_sample_ {};

@@ -2,6 +2,7 @@
 
 #include "integrators/integrator.h"
 #include "demo/presets/catalog.h"
+#include "core/system/system.h"
 
 #include <array>
 #include <cstddef>
@@ -77,7 +78,8 @@ namespace Physix::Render
             void set_method(std::size_t index);
             void set_gravity_solver(GravitySolver solver, double opening_angle);
             void set_gravity(double gravity);
-            void advance(double wall_seconds, BodyId inspected = 0);
+            /** @return The inspected body ID after resolving any mergers. */
+            BodyId advance(double wall_seconds, BodyId inspected = 0);
 
             std::span<const Body> bodies() const { return bodies_; }
             const System<double>& system() const { return system_; }
@@ -93,7 +95,6 @@ namespace Physix::Render
             double accepted_dt() const { return accepted_dt_; }
             double energy() const { return system_.total_energy(); }
             double softening() const { return system_.gravity_softening(); }
-            bool smooth_debris() const { return smooth_debris_; }
             bool tracer_disk() const { return tracer_disk_; }
             GravitySolver gravity_solver() const { return system_.gravity_solver(); }
             double opening_angle() const { return system_.barnes_hut_opening_angle(); }
@@ -101,9 +102,12 @@ namespace Physix::Render
 
             double dt = 0.4;
             double speed = 24.0;
+            bool merge_solids = true;
 
         private:
             void step(double proposal);
+            BodyId merge_solid_contacts(BodyId inspected);
+            void synchronize_bodies();
             void load_system(System<double> system);
             void reset_view();
             void sample_bodies();
@@ -119,7 +123,7 @@ namespace Physix::Render
             std::size_t method_ = 1;
             std::size_t revision_ {};
             double accepted_dt_ {}, credit_ {}, next_dt_ {};
-            bool smooth_debris_ {}, tracer_disk_ {};
+            bool tracer_disk_ {};
     };
 
     struct OrbitSample

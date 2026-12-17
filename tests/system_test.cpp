@@ -4,6 +4,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <iostream>
 #include <cassert>
 #include <cmath>
@@ -14,7 +15,8 @@
 
 #include "barns-hut/bhtree.h"
 #include "integrators/euler.h"
-#include "demo/presets/solar_system_bodies.h"
+#include "demo/presets/body_presets.h"
+#include "demo/presets/solar_system/solar_system.h"
 #include "integrators/leapfrog.h"
 #include "integrators/rk4-embedded.h"
 #include "integrators/rk4.h"
@@ -27,6 +29,12 @@
 
 using namespace std;
 namespace initial = Physix::InitialConditions;
+
+static System<double> make_two_body_orbit()
+{
+    const std::array bodies{initial::Sun, initial::Earth};
+    return System<double>::build(bodies, initial::G, initial::C);
+}
 
 
 /** @brief Checks that System dispatches gravity and applies the opening angle. */
@@ -505,7 +513,7 @@ static void test_sph_rk4_stages()
 static void test_sph_leapfrog_limits()
 {
     const math::SphLeapfrogIntegrator split;
-    auto orbit = System<double>::build_preset(Preset::SunEarth);
+    auto orbit = make_two_body_orbit();
     auto split_orbit = orbit;
     orbit.step(0.1, math::LeapfrogIntegrator{});
     split_orbit.step(0.1, split);
@@ -869,8 +877,8 @@ int main()
 
     cout << "PASSED\n";
 
-    cout << "\nSun–Earth preset test\n";
-    auto sun_earth = System<double>::build_preset(Preset::SunEarth);
+    cout << "\nTwo-body batch construction test\n";
+    auto sun_earth = make_two_body_orbit();
     assert(sun_earth.size() == 2);
     assert(sun_earth.vx().size() == sun_earth.size());
     assert(sun_earth.vy().size() == sun_earth.size());
@@ -885,7 +893,7 @@ int main()
     cout << "PASSED\n";
 
     cout << "\nSolar System preset test\n";
-    auto solar_system = System<double>::build_preset(Preset::SolarSystem);
+    auto solar_system = Physix::Presets::SolarSystem.build({});
     const auto [initial_x, initial_y, initial_z] = solar_system.snapshotPositions();
     assert(initial_x.size() == 9);
     assert(initial_y.size() == 9);
@@ -904,7 +912,7 @@ int main()
     cout << "PASSED\n";
 
     cout << "\nFixed-step recording cadence test\n";
-    const auto orbit_start = System<double>::build_preset(Preset::SunEarth);
+    const auto orbit_start = make_two_body_orbit();
     const math::RK4Integrator rk4;
     const auto fixed_history = record_position({
         .name = "RK4",

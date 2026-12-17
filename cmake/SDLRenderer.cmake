@@ -26,6 +26,3 @@ target_include_directories(physix_sdl_renderer PUBLIC "${PHYSIX_ROOT}/render")
 target_link_libraries(physix_sdl_renderer PUBLIC physix SDL3::SDL3)
 target_compile_definitions(physix_sdl_renderer PRIVATE PHYSIX_RENDERER_SHADER_DIR="${physix_shader_dir}")
 add_dependencies(physix_sdl_renderer physix_renderer_shaders)
-
-add_executable(renderer_demo "${PHYSIX_ROOT}/demo/renderer.cpp")
-target_link_libraries(renderer_demo PRIVATE physix_sdl_renderer)

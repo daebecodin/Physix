@@ -1,8 +1,15 @@
 #include "workspace_scene.h"
-#include "demo/presets/debris_presets.h"
+#include "demo/presets/asteroid_belt/asteroid_belt.h"
+#include "demo/presets/binary/binary_preset.h"
+#include "demo/presets/debris/debris_presets.h"
+#include "demo/presets/solar_system/solar_system.h"
+#include "demo/presets/solitary/solitary_preset.h"
+#include "demo/presets/tracer_disk/tracer_disk.h"
 #include "system/simulation.h"
+#include "core/system/particle_body.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <stdexcept>
 #include <unordered_set>
@@ -12,6 +19,7 @@ namespace
     using namespace Physix::Render;
     namespace demo = Physix::Demo;
     namespace debris = Physix::Debris;
+    namespace presets = Physix::Presets;
 
     void require(bool condition, const char* message)
     {
@@ -51,7 +59,7 @@ namespace
 
     void test_tidal_split()
     {
-        WorkspaceScene scene(demo::preset_info(Preset::TidalDisruption));
+        WorkspaceScene scene(presets::TidalDisruption);
         require(scene.clumps().size() == 1 && scene.clumps().front().members.size() == 200,
                 "The preset should begin with one intact asteroid.");
         const BodyId parent = scene.clumps().front().id;
@@ -89,8 +97,7 @@ namespace
 
     void test_solid_absorption()
     {
-        WorkspaceScene scene(demo::preset_info(Preset::Empty));
-        scene.set_gravity(0.0);
+        WorkspaceScene scene(System<double>{0.0, 0.0});
         scene.speed = 1.0;
         const BodyId id = scene.add({}, {}, 2.0, 2.0);
         scene.add_particle_body({}, {1.5, 0.0}, 1.0, 0.5);
@@ -115,50 +122,57 @@ namespace
 
     void test_debris_reaggregates()
     {
-        WorkspaceScene scene(demo::preset_info(Preset::MoonDisk));
-        const auto largest = [&]() {
-            std::size_t count = 0;
-            for (const auto& clump : scene.clumps())
-            {
-                count = std::max(count, clump.members.size());
-            }
-            return count;
-        };
-        const auto initial_largest = largest();
-        const auto initial_count = scene.bodies().size();
-        advance_to(scene, 10.0);
-        require(largest() >= 2 * initial_largest, "Disk particles should collect into larger clumps.");
-        require(scene.bodies().size() == initial_count,
-                "Reaggregating debris should retain its original particles.");
-        check_recorded_debris(scene, debris::build_moon_disk(), false);
+        System<double> initial(1.0, 0.0);
+        initial.set_gravity_softening(debris::gravity_softening);
+        initial.add_debris({"Debris", 1.0, 0.5, {-0.7, 0.0}, {0.15, 0.0}});
+        initial.add_debris({"Debris", 1.0, 0.5, {0.7, 0.0}, {-0.15, 0.0}});
+        WorkspaceScene scene(initial);
+        scene.dt = debris::timestep;
+        scene.speed = 1.0;
+        require(scene.clumps().size() == 2, "The two particles should start in separate clumps.");
+        advance_to(scene, 0.4);
+        require(scene.clumps().size() == 1 && scene.clumps().front().members.size() == 2,
+                "The approaching particles should join one clump and retain both bodies.");
+        check_recorded_debris(scene, initial, false);
     }
 
     void test_reload_presets()
     {
-        WorkspaceScene scene(demo::preset_info(Preset::Binary));
+        WorkspaceScene scene(presets::Binary);
         require(scene.bodies().size() == 2 && scene.gravity_solver() == GravitySolver::Direct,
                 "The binary preset should load both stars with direct gravity.");
         const auto last_id = scene.bodies().back().id;
         advance_to(scene, 0.4);
 
-        scene.load(demo::preset_info(Preset::TracerDisk), {.tracer_count = 8});
+        scene.load(presets::TracerDisk, {.tracer_count = 8});
         require(scene.time() == 0.0 && scene.tracer_disk() && scene.bodies().size() == 9 &&
                 scene.gravity_solver() == GravitySolver::BarnesHut && scene.bodies().front().id > last_id,
                 "Reloading should apply the next preset and assign fresh body IDs.");
         require(std::ranges::all_of(scene.bodies().subspan(1), [](const Body& body) { return body.mass == 0.0; }),
                 "The requested disk members should be massless tracers.");
 
-        scene.load(demo::preset_info(Preset::Empty));
-        require(scene.bodies().empty() && scene.clumps().empty() && !scene.tracer_disk(),
-                "The empty preset should clear debris and tracer settings.");
+        scene.load(presets::TidalDisruption);
+        require(scene.clumps().size() == 1 && !scene.tracer_disk(),
+                "Loading tidal disruption should replace the disk and reset tracer settings.");
+        scene.clear();
+        require(scene.bodies().empty() && scene.clumps().empty(),
+                "Clearing the workspace should remove debris and clumps.");
     }
 
     void test_catalog_scenes()
     {
-        WorkspaceScene scene(demo::preset_info(Preset::Empty));
-        for (const auto& preset : demo::preset_catalog())
+        const auto catalog = demo::preset_catalog();
+        constexpr std::array expected_presets {&presets::Solitary, &presets::Binary, &presets::SolarSystem,
+                                               &presets::TidalDisruption, &presets::TracerDisk, &presets::AsteroidBelt};
+        require(std::ranges::equal(catalog, expected_presets,
+                    [](const demo::PresetInfo& entry, const demo::PresetInfo* expected) {
+                        return entry.name == expected->name && entry.build == expected->build;
+                    }),
+                "The workspace should expose exactly the six supported presets.");
+        WorkspaceScene scene(System<double>{1.0, 0.0});
+        for (const auto& preset : catalog)
         {
-            const auto plot_source = demo::build_preset(preset.id);
+            const auto plot_source = preset.build({});
             const auto& batch = plot_source.particle_batch();
             scene.load(preset);
             require(scene.bodies().size() == plot_source.size() && scene.gravity() == plot_source.gravity() &&
@@ -174,12 +188,12 @@ namespace
             }
         }
 
-        const auto& solar = demo::preset_info(Preset::SolarSystem);
-        scene.load(solar);
-        const auto system = demo::build_preset(solar.id);
-        require(scene.bodies().size() == 9 && system.particle_batch().names().front() == "Sun" &&
-                solar.units == demo::UnitSystem::SolarDays, "Expected the Sun and eight planets in AU and days.");
-        const auto history = record_position({.name = solar.name, .system = system,
+        const auto& belt = presets::AsteroidBelt;
+        scene.load(belt);
+        const auto system = belt.build({});
+        require(scene.bodies().size() == 129 && system.particle_batch().names().front() == "Sun" &&
+                belt.units == demo::UnitSystem::SolarYears, "Expected the Sun and 128 asteroids in AU and years.");
+        const auto history = record_position({.name = belt.name, .system = system,
                                               .integrator = methods()[scene.method()].solver,
                                               .dt = scene.dt, .steps = 1, .save_every = 1});
         scene.speed = 1.0;
@@ -188,7 +202,7 @@ namespace
         const auto& expected = history.snapshots.back();
         require(scene.time() == history.times.back() && accepted.x != history.snapshots.front().x &&
                 accepted.x == expected.x && accepted.y == expected.y && accepted.z == expected.z,
-                "One accepted SDL solar step must move the bodies to the recorded plot positions.");
+                "One accepted SDL belt step must move the bodies to the recorded plot positions.");
     }
 
     void test_orbit_preview_reference_frame()
@@ -233,14 +247,15 @@ namespace
 
     void test_shared_system()
     {
-        WorkspaceScene scene(demo::preset_info(Preset::Empty));
-        scene.load(demo::preset_info(Preset::TracerDisk), {.tracer_count = 128});
+        WorkspaceScene scene(System<double>{1.0, 0.0});
+        scene.load(presets::TracerDisk, {.tracer_count = 128});
         scene.speed = 1.0;
-        const auto plot_source = demo::build_preset(Preset::TracerDisk, {.tracer_count = 128});
+        const auto plot_source = presets::TracerDisk.build({.tracer_count = 128});
         const auto expected = record_position({.name = "Shared tracer disk", .system = plot_source,
                                                .integrator = methods()[scene.method()].solver,
                                                .dt = scene.dt, .steps = 1, .save_every = 1});
-        advance_to(scene, scene.dt);
+        scene.advance(scene.dt / scene.speed);
+        require(scene.time() == scene.dt, "The scene should advance exactly one accepted step.");
         const auto actual = scene.system().snapshotPositions();
         const auto& recorded = expected.snapshots.back();
         require(actual.x == recorded.x && actual.y == recorded.y && actual.z == recorded.z,
@@ -256,6 +271,104 @@ namespace
         const auto accepted = imported.system().position(id);
         require(accepted[2] == 5.0 && imported.bodies().front().position.xyz() == accepted,
                 "The workspace view should preserve the live system's full XYZ state.");
+    }
+
+    void test_adaptive_scene_timestep()
+    {
+        WorkspaceScene scene(System<double>{0.0, 0.0});
+        scene.dt = 0.1;
+        scene.speed = 1.0;
+        scene.merge_solids = false;
+        const auto body = scene.add({}, {1.0, 0.0, 0.0}, 1.0, 0.0);
+        scene.set_method(3); // RKF45
+
+        scene.advance(0.1);
+        require(std::abs(scene.accepted_dt() - 0.1) < 1e-12,
+                "The first adaptive step should use the initial timestep.");
+        scene.advance(0.5);
+        require(scene.accepted_dt() > scene.dt && std::abs(scene.time() - 0.6) < 1e-12,
+                "Adaptive stepping should grow beyond the initial timestep when credit allows it.");
+        for (int i = 0; i < 30; ++i)
+        {
+            scene.advance(0.1);
+        }
+        require(scene.time() > 3.4 && std::abs(scene.find(body)->position.x - scene.time()) < 1e-12,
+                "A large suggested step must not stall scene updates or lose simulation time.");
+
+        OrbitPreview preview;
+        preview.update(scene, {}, {1.0, 0.0, 0.0}, 0.0, 2, 1);
+        require(preview.samples().size() == 3 && preview.samples().back().time > 0.2,
+                "An adaptive preview should also allow timesteps to grow.");
+    }
+
+    void test_solid_body_collider()
+    {
+        WorkspaceScene scene(System<double>{0.0, 0.0});
+        scene.dt = 0.125;
+        scene.speed = 1.0;
+        const auto survivor = scene.add({-1, 0, 0}, {}, 3.0, 1.0);
+        const auto incoming = scene.add({1, 0, 0}, {-4, 0, 0}, 1.0, 1.0);
+        scene.set_relative_to(incoming);
+        scene.merge_solids = false;
+        require(scene.advance(scene.dt, incoming) == incoming && scene.bodies().size() == 2,
+                "Turning off solid collisions should allow bodies to overlap.");
+        scene.merge_solids = true;
+
+        require(scene.advance(scene.dt, incoming) == survivor && scene.relative_to() == survivor,
+                "The inspected body and relative-trail reference should follow the merger.");
+        require(scene.bodies().size() == 1 && scene.system().size() == 1 && !scene.find(incoming),
+                "A merger should remove the absorbed body from both the scene and System.");
+        const auto& body = scene.bodies().front();
+        require(body.mass == 4.0 && body.velocity.x == -1.0 && body.position.x == -0.75 &&
+                    std::abs(body.radius - std::cbrt(2.0)) < 1e-12,
+                "A merger should preserve mass, momentum and volume and start at the center of mass.");
+    }
+
+    void test_solid_collision_group_order()
+    {
+        WorkspaceScene scene(System<double>{0.0, 0.0});
+        scene.dt = 0.125;
+        scene.speed = 1.0;
+        const auto first = scene.add({}, {}, 0.0, 1.0);
+        scene.add({1.875, 0, 0}, {}, 0.0, 1.0);
+        scene.add({-1.875, 0, 0}, {}, 2.0, 1.0);
+        const auto selected = scene.add({0, 1.875, 0}, {}, 2.0, 1.0);
+
+        require(scene.advance(scene.dt, selected) == first && scene.bodies().size() == 1,
+                "The first solid should absorb every body touching its original sphere in the same pass.");
+        const auto& body = scene.bodies().front();
+        require(body.id == first && body.mass == 4.0 && body.position.xyz() == Point{-0.9375, 0.9375, 0.0}.xyz() &&
+                    std::abs(body.radius - std::cbrt(4.0)) < 1e-12,
+                "A massless survivor should still preserve the mass, center of mass and volume of the group.");
+
+        scene.clear();
+        scene.add({-0.5, 0, 0}, {}, 0.0, 1.0);
+        scene.add({0.5, 0, 0}, {}, 0.0, 1.0);
+        scene.advance(scene.dt);
+        require(scene.bodies().size() == 2, "A zero-total-mass group should remain finite and separate.");
+    }
+
+    void test_orbit_preview_continues_through_solid()
+    {
+        WorkspaceScene scene(System<double>{0.0, 0.0});
+        scene.dt = 0.5;
+        const auto star = scene.add({}, {1, 0, 0}, 10.0, 2.0);
+        scene.set_relative_to(star);
+
+        OrbitPreview preview;
+        const Point launch {4, 0.25, 0};
+        const Point velocity {-4, 0, 0};
+        preview.update(scene, launch, velocity, 0.0, 1, 1, 0.01);
+        auto samples = preview.samples();
+        require(samples.size() == 2 && samples.back().position.x == 1.5,
+                "The preview should show predicted samples inside a solid even when live merging is enabled.");
+
+        preview.update(scene, launch, velocity, 0.0, 2, 1, 0.01);
+        samples = preview.samples();
+        require(samples.size() == 4 && samples.back().time == 1.5 && samples.back().position.x == -3.5,
+                "The preview should continue across later frames and draw the path past the solid.");
+        require(scene.time() == 0.0 && scene.bodies().size() == 1,
+                "Prediction should only advance its scratch system.");
     }
 
     void test_orbit_preview_tight_turn()
@@ -298,5 +411,9 @@ int main()
     test_catalog_scenes();
     test_orbit_preview_reference_frame();
     test_shared_system();
+    test_adaptive_scene_timestep();
     test_orbit_preview_tight_turn();
+    test_orbit_preview_continues_through_solid();
+    test_solid_body_collider();
+    test_solid_collision_group_order();
 }

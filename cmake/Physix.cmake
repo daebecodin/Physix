@@ -51,9 +51,15 @@ if(NOT TARGET physix)
         "${PHYSIX_ROOT}/core/sph/sampling.cpp"
         "${PHYSIX_ROOT}/core/sph/sph.cpp"
         "${PHYSIX_ROOT}/core/system/gravity_solver.cpp"
+        "${PHYSIX_ROOT}/core/system/collider.cpp"
         "${PHYSIX_ROOT}/core/system/debris.cpp"
         "${PHYSIX_ROOT}/core/system/particle_body.cpp"
-        "${PHYSIX_ROOT}/demo/presets/debris_presets.cpp"
+        "${PHYSIX_ROOT}/demo/presets/debris/debris_presets.cpp"
+        "${PHYSIX_ROOT}/demo/presets/solitary/solitary_preset.cpp"
+        "${PHYSIX_ROOT}/demo/presets/binary/binary_preset.cpp"
+        "${PHYSIX_ROOT}/demo/presets/solar_system/solar_system.cpp"
+        "${PHYSIX_ROOT}/demo/presets/tracer_disk/tracer_disk.cpp"
+        "${PHYSIX_ROOT}/demo/presets/asteroid_belt/asteroid_belt.cpp"
         "${PHYSIX_ROOT}/demo/presets/catalog.cpp"
     )
 

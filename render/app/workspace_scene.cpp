@@ -1,5 +1,6 @@
 #include "workspace_scene.h"
 #include "math/numerical.h"
+#include "system/collider.h"
 #include "system/particle_body.h"
 
 #include "integrators/euler.h"
@@ -26,6 +27,12 @@ namespace Physix::Render
         constexpr std::size_t trail_length = 125;
         constexpr std::size_t max_preview_samples = 10'000;
         constexpr std::size_t rk4_method = 2;
+
+        // Keep enough credit for an adaptive proposal, while bounding backlog.
+        double credit_limit(double initial_step, double next_step, bool adaptive)
+        {
+            return 24.0 * (adaptive ? std::max(initial_step, next_step) : initial_step);
+        }
 
         bool finite(Point point)
         {
@@ -98,14 +105,13 @@ namespace Physix::Render
 
     void WorkspaceScene::load(const ScenePreset& preset, Demo::PresetOptions options)
     {
-        auto initial = Demo::build_preset(preset.id, options);
+        auto initial = preset.build(options);
         if (preset.method)
         {
             set_method(*preset.method);
         }
         dt = preset.timestep;
         speed = preset.speed;
-        smooth_debris_ = preset.smooth_debris;
         tracer_disk_ = preset.tracer_disk;
         load_system(std::move(initial));
     }
@@ -288,43 +294,134 @@ namespace Physix::Render
         ++revision_;
     }
 
-    void WorkspaceScene::advance(double wall_seconds, BodyId inspected)
+    BodyId WorkspaceScene::advance(double wall_seconds, BodyId inspected)
     {
         if (dt <= 0.0 || speed <= 0.0 || bodies_.empty())
         {
             credit_ = 0.0;
-            return;
+            return inspected;
         }
 
-        const double maximum_step = clumps_.empty() ? dt : std::min(dt, 0.02);
-        credit_ = std::min(credit_ + wall_seconds * speed, 24.0 * maximum_step);
         const bool adaptive = methods()[method_].adaptive;
+        const double initial_step = clumps_.empty() ? dt : std::min(dt, 0.02);
+        const double suggested_step = adaptive && next_dt_ > 0.0 ? next_dt_ : initial_step;
+        credit_ = std::min(credit_ + wall_seconds * speed,
+                           credit_limit(initial_step, suggested_step, adaptive));
         const auto deadline = Clock::now() + std::chrono::milliseconds(8);
         const double start = time();
         for (int step_index = 0; step_index < 32; ++step_index)
         {
-            const double proposal = adaptive && next_dt_ > 0.0 ? std::min(maximum_step, next_dt_) : maximum_step;
-            if (credit_ < proposal || Clock::now() >= deadline)
+            const double suggested = adaptive && next_dt_ > 0.0 ? next_dt_ : initial_step;
+            // Debris contacts still need the existing short step; ordinary adaptive
+            // steps may grow, but cannot advance beyond the accumulated scene time.
+            const double bounded = clumps_.empty() ? suggested : std::min(suggested, initial_step);
+            const double minimum_credit = adaptive ? std::min(initial_step, bounded) : bounded;
+            if (credit_ < minimum_credit || Clock::now() >= deadline)
             {
                 break;
+            }
+            const double proposal = adaptive ? std::min(bounded, credit_) : bounded;
+            if (merge_solids && bodies_.size() > 1)
+            {
+                inspected = merge_solid_contacts(inspected);
             }
             step(proposal);
             credit_ -= accepted_dt_;
         }
         if (time() == start)
         {
-            return;
+            return inspected;
         }
         if (!clumps_.empty())
         {
             identify_clumps();
         }
         record_history(inspected);
+        return inspected;
+    }
+
+    BodyId WorkspaceScene::merge_solid_contacts(BodyId inspected)
+    {
+        std::vector<Collider::Particle> contacts;
+        contacts.reserve(bodies_.size());
+        for (const auto& body : bodies_)
+        {
+            const auto kind = body.gas ? Collider::Kind::Gas
+                            : body.particle ? Collider::Kind::Debris : Collider::Kind::Solid;
+            contacts.push_back({body.position.xyz(), body.velocity.xyz(), body.mass, body.radius, kind});
+        }
+        SolidBodyCollider{}.resolve(contacts);
+
+        std::vector<std::size_t> absorbed;
+        std::vector<std::size_t> updated;
+        for (std::size_t i = 0; i < contacts.size(); ++i)
+        {
+            const auto& contact = contacts[i];
+            const auto& body = bodies_[i];
+            if (contact.merged_into)
+            {
+                absorbed.push_back(i);
+            }
+            else if (contact.mass != body.mass || contact.radius != body.radius)
+            {
+                const Point position {contact.position[0], contact.position[1], contact.position[2]};
+                const Point velocity {contact.velocity[0], contact.velocity[1], contact.velocity[2]};
+                if (!finite(position) || !finite(velocity) ||
+                    !std::isfinite(contact.mass) || !std::isfinite(contact.radius))
+                {
+                    throw std::domain_error("Merged body state must be finite.");
+                }
+                updated.push_back(i);
+            }
+        }
+        if (absorbed.empty())
+        {
+            return inspected;
+        }
+
+        for (const auto i : updated)
+        {
+            const auto& merged = contacts[i];
+            system_.set_particle_state(bodies_[i].particle_id, merged.position, merged.velocity, merged.mass, merged.radius);
+        }
+
+        bool reference_changed = false;
+        for (const auto i : absorbed)
+        {
+            const auto& body = bodies_[i];
+            auto& survivor = bodies_[*contacts[i].merged_into];
+            survivor.history.clear();
+            if (inspected == body.id)
+            {
+                inspected = survivor.id;
+            }
+            if (relative_to_ == body.id || relative_to_ == survivor.id)
+            {
+                relative_to_ = survivor.id;
+                reference_changed = true;
+            }
+            system_.erase(body.particle_id);
+        }
+
+        synchronize_bodies();
+        next_dt_ = 0.0;
+        if (reference_changed)
+        {
+            set_relative_to(relative_to_);
+        }
+        return inspected;
     }
 
     void WorkspaceScene::step(double proposal)
     {
         const auto result = system_.step(proposal, methods()[method_].solver);
+        synchronize_bodies();
+        accepted_dt_ = result.dt_used;
+        next_dt_ = result.dt_next;
+    }
+
+    void WorkspaceScene::synchronize_bodies()
+    {
         if (system_.size() != bodies_.size())
         {
             // Absorption removes slots from the System. Keep view history for surviving IDs.
@@ -341,8 +438,6 @@ namespace Physix::Render
             ++revision_;
         }
         sample_bodies();
-        accepted_dt_ = result.dt_used;
-        next_dt_ = result.dt_next;
     }
 
     void WorkspaceScene::record_history(BodyId inspected)
@@ -601,7 +696,7 @@ namespace Physix::Render
         {
             try
             {
-                const double proposal = selected.adaptive ? std::min(dt_, next_dt_) : dt_;
+                const double proposal = selected.adaptive ? next_dt_ : dt_;
                 const auto result = system_->step(proposal, selected.solver);
                 next_dt_ = result.dt_next;
                 const auto sample = current_sample();

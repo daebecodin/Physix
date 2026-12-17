@@ -13,34 +13,6 @@
 
 namespace Physix::InitialConditions {
 
-    /*
-     * starting both bodies with equal / opposite speed and position
-     */
-    inline const auto Binary = [] 
-    {
-        // initial speed
-        const double speed = std::sqrt(600.0 / 480.0);
-
-        ParticleInitialConditions primary {"Primary", 600, 15, {-120, 0, 0}, {0, -speed, 0}};
-        ParticleInitialConditions secondary {"Secondary", 600, 15, {120, 0, 0}, {0, speed, 0}};
-
-
-        return std::array {primary, secondary};
-    }();
-
-    
-    /*
-     *  Solitary system
-     *  Objects starting with 0 movement at the systems origin
-     */
-    inline const auto Solitary = [] 
-    {
-       ParticleInitialConditions body {"body", 600, 15, {0, 0, 0}, {0, 0, 0}};
-
-        return body;
-    }();
-    
-
     /// Initial conditions for the Sun.
     inline const ParticleInitialConditions Sun =
     {

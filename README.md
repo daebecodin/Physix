@@ -14,7 +14,7 @@ plots or the standalone SDL3 workspace.
 1. **Set up** a system with [`System<double>::Builder`](core/system/system.h)
    or `System::build()` and your own particle masses, positions, and velocities.
    Use the [preset catalog](demo/presets/catalog.h) to find systems available in
-   the SDL app, or `System<double>::build_preset(Preset::SolarSystem)` for the
+   the SDL app, or `Physix::Presets::SolarSystem.build({})` for the
    Sun and eight planets. The
    [Solar System initial conditions](core/constants/solar_system_constants.h) use JPL Horizons state
    vectors for January 1, 2026 at 00:00 TDB, in AU, days, and solar masses.
@@ -65,12 +65,12 @@ the energy conservation plot, which shows the relative energy error
 #include "integrators/leapfrog.h"
 #include "plot/plot_runs.h"
 #include "system/simulation.h"
-#include "system/system.h"
+#include "demo/presets/solar_system/solar_system.h"
 #include <array>
 
 int main()
 {
-    const auto system = System<double>::build_preset(Preset::SolarSystem);
+    const auto system = Physix::Presets::SolarSystem.build({});
     const math::LeapfrogIntegrator leapfrog;
 
     const RecordParams run{
@@ -119,8 +119,9 @@ ctest --preset release-none
 ### Standalone SDL app
 
 Build and run [`physix_sdl`](COMMANDS.md#sdl-only) for an interactive, top-down
-workspace. The **Presets** menu offers **Binary orbit**, **Tracer disk**,
-**Tidal disruption**, and **Asteroid Belt**. Tidal disruption follows a
+workspace. The app starts with the Solitary preset. The **Presets** menu
+offers solitary, binary, Solar System, tracer disk, tidal disruption, and
+asteroid belt systems. Tidal disruption follows a
 200-particle rubble pile through a close pass.
 The **Create** menu lets you launch a solid or a particle body. With **Trails**
 enabled, each clump has one center-of-mass trail, including lone particles.
@@ -170,7 +171,7 @@ Use a [plots build](COMMANDS.md#plots-only) to run these demos with ImPlot3D.
 | [Asteroid belt playback](demo/asteroid_belt.cpp) | `./build/release/plot/asteroid_belt` |
 | [Tidal force playback](demo/debris_playback.cpp) | `./build/release/plot/debris_playback` |
 
-Pass a preset's display name to the SDL app at startup, for example `./build/release/sdl/physix_sdl "Asteroid Belt"`.
+Run `./build/release/sdl/physix_sdl` and choose a system in the **Presets** menu.
 
 Both Solar System demos simulate 200 years at a timestep of 0.1 days and mark
 each body's last saved position. The 2D demo compares Forward Euler and

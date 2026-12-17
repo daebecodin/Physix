@@ -21,7 +21,6 @@ namespace Physix::Presets
 {
     inline constexpr Demo::PresetInfo TidalDisruption
     {
-            .id = Preset::TidalDisruption,
                 .name = "Tidaal Disruption",
                 .timestep = Debris::timestep,
                 .speed = 8.0,

@@ -18,7 +18,6 @@
 #include "debris.h"
 #include "plot/position_plot.h"
 #include "constants/solar_system_constants.h"
-#include "demo/presets/preset.h"
 #include <type_traits>
 #include "math/energy.h"
 #include "math/gravity_detail.h"
@@ -265,14 +264,6 @@ class System
          * @return A system containing the supplied particles.
          */
         static System build(std::span<const ParticleInitialConditions> particles, Real G, Real C);
-
-        /**
-         * @brief Builds a system with the particles from a named preset.
-         * @param preset Initial conditions to load.
-         * @return A system containing the particles for the preset.
-         * @throws std::invalid_argument If the preset is unknown.
-         */
-        static System build_preset(const Preset preset);
 
     private:
         Real G_; // gravity constant
@@ -711,21 +702,6 @@ inline System<Real> System<Real>::build(std::span<const ParticleInitialCondition
     }
 
     return system;
-}
-
-template <class Real>
-inline System<Real> System<Real>::build_preset(Preset preset)
-{
-    namespace demo = Physix::Demo;
-    namespace initial = Physix::InitialConditions;
-    if constexpr (std::is_same_v<Real, double>)
-    {
-        return demo::build_preset(preset);
-    }
-    else
-    {
-        return build(demo::solar_bodies(preset), static_cast<Real>(initial::G), static_cast<Real>(initial::C));
-    }
 }
 
 template <class Real>

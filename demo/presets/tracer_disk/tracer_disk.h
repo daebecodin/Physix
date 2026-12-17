@@ -25,7 +25,6 @@ namespace Physix::Presets
 {
    inline constexpr Demo::PresetInfo TracerDisk
    {
-       .id = Preset::TracerDisk,
            .name = "Tracer Disk",
            .timestep = TracerDisk::timestep,
            .speed = TracerDisk::speed,

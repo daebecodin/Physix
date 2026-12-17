@@ -24,7 +24,6 @@ namespace Physix::Presets
 {
     inline constexpr Demo::PresetInfo Binary 
     {
-        .id = Preset::Binary,
             .name = "Binary",
             .timestep = Binary::timestep,
             .speed = Binary::speed,

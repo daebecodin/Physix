@@ -27,7 +27,6 @@ namespace Physix::Presets
 {
     inline constexpr Demo::PresetInfo AsteroidBelt
     {
-        .id = Preset::AsteroidBelt,
             .name = "Asteroid Belt",
             .timestep = AsteroidBelt::timestep,
             .speed = AsteroidBelt::speed,

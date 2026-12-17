@@ -15,7 +15,6 @@ namespace Physix::Solitary
 namespace Physix::Presets {
     inline constexpr Demo::PresetInfo Solitary
     {
-        .id = Preset::Solitary,
             .name = "Solitary",
             /*
              * A single stationary body stays fixed at any valid timestep.

@@ -23,7 +23,6 @@ namespace Physix::Presets
 {
     inline constexpr Demo::PresetInfo SolarSystem 
     {
-        .id = Preset::SolarSystem,
             .name = SolarSystem::name,
             .timestep = SolarSystem::timestep,
             .speed = SolarSystem::speed,

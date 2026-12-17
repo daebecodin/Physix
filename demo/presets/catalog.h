@@ -1,6 +1,7 @@
 #pragma once
 
 #include "demo/presets/preset.h"
+#include <span>
 #include <string_view>
 
 namespace Physix::Demo
@@ -12,7 +13,6 @@ namespace Physix::Demo
      */
     struct PresetInfo
     {
-        Preset id;
         const std::string_view name;
         double timestep = 0.4;
         double speed = 24.0;
@@ -23,6 +23,4 @@ namespace Physix::Demo
     };
 
     std::span<const PresetInfo> preset_catalog();
-    const PresetInfo& preset_info(Preset id);
-    const PresetInfo* find_preset(std::string_view name);
 }

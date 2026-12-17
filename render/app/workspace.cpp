@@ -64,8 +64,10 @@ namespace Physix::Render
     }
 
     Workspace::Workspace(const ScenePreset& preset)
-        : Workspace(WorkspaceScene(preset), preset.name)
-    {}
+        : Workspace(WorkspaceScene(preset), preset.name, preset.launch_speed_scale)
+    {
+        camera_fit_scale_ = preset.camera_fit_scale;
+    }
 
     Workspace::Workspace(System<double> system, std::string_view title)
         : Workspace(WorkspaceScene(std::move(system)), title)
@@ -221,6 +223,8 @@ namespace Physix::Render
             status_ = error.what();
             return;
         }
+        launch_speed_scale_ = preset.launch_speed_scale;
+        camera_fit_scale_ = preset.camera_fit_scale;
         SDL_SetWindowTitle(window_.get(), window_title(preset.name).c_str());
         selected_ = 0;
         placing_ = false;
@@ -711,6 +715,7 @@ namespace Physix::Render
         if (const auto fitted = fit_camera(bounds, static_cast<int>(size.x), static_cast<int>(size.y)))
         {
             camera_ = *fitted;
+            camera_.zoom *= camera_fit_scale_;
         }
         else
         {

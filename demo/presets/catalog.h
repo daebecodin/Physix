@@ -20,6 +20,8 @@ namespace Physix::Demo
         bool tracer_disk {};
         System<double> (*build)(PresetOptions) = nullptr;
         UnitSystem units = UnitSystem::Model;
+        double launch_speed_scale = 0.01;
+        double camera_fit_scale = 1.0;
     };
 
     std::span<const PresetInfo> preset_catalog();

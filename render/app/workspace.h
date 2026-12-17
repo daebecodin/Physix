@@ -67,6 +67,7 @@ namespace Physix::Render
             bool launch_particle_body_ {};
             double mass_ = 12.0, radius_ = 5.0, density_ = 0.02;
             double launch_speed_scale_;
+            double camera_fit_scale_ = 1.0;
             int prediction_steps_ = 1200;
             int prediction_sample_interval_ = 10;
             double prediction_line_scale_ = 0.15;

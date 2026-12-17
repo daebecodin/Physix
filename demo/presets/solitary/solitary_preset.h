@@ -28,7 +28,14 @@ namespace Physix::Presets {
             .build = [](Demo::PresetOptions)
             {
                return Solitary::build_solitary_system();
-            }
+            },
+            /*
+             * Leave room for an orbit around the radius-15 primary. With
+             * a 1100-by-760 canvas, a radius-35 circular launch needs a
+             * tangential drag of about 300 pixels at this launch scale.
+             */
+            .launch_speed_scale = 0.1,
+            .camera_fit_scale = 0.35
     };
 }
 

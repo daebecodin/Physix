@@ -1,15 +1,11 @@
-#pragma once
+#include "initial_positions.h"
 
 #include "demo/presets/solar_system/solar_system.h"
+#include "integrators/integrator.h"
 #include "plot/plot_runs.h"
-#include "plot/position_plot.h"
 #include "system/simulation.h"
 
-#include <array>
-#include <cstddef>
 #include <format>
-#include <optional>
-#include <span>
 #include <string_view>
 #include <vector>
 
@@ -17,9 +13,10 @@ namespace Physix::Demo
 {
     namespace plot = Physix::Plot;
 
-    inline int run_initial_positions(plot::Dimension dimension, std::size_t save_every, std::span<const math::Integrator* const> integrators, std::optional<std::array<float, 3>> camera_offset = {})
+    int run_initial_positions(plot::Dimension dimension, std::size_t save_every,
+                              std::span<const math::Integrator* const> integrators,
+                              std::optional<std::array<float, 3>> camera_offset)
     {
-
         const auto system = Presets::SolarSystem.build({});
 
         std::vector<std::string_view> names;
@@ -61,7 +58,7 @@ namespace Physix::Demo
             .show_legend = true,
             .camera_offset = camera_offset,
         };
-        
+
         const auto& batch = system.particle_batch();
         const auto body_names =  batch.names();
         const auto masses = batch.masses();

@@ -35,12 +35,19 @@ if(PHYSIX_ENABLE_MATPLOT)
 endif()
 
 if(PHYSIX_ENABLE_MATPLOT OR PHYSIX_ENABLE_IMPLOT3D)
-    physix_add_executable(initial_positions_2D SOURCES demo/initial_positions_2D.cpp)
-    physix_add_executable(initial_positions_3D SOURCES demo/initial_positions_3D.cpp)
-    physix_add_executable(adaptive_integrator_comparison SOURCES demo/adaptive_integrator_comparison.cpp)
-    physix_add_executable(asteroid_belt SOURCES demo/asteroid_belt.cpp)
-    physix_add_executable(debris_playback SOURCES demo/debris_playback.cpp)
-    physix_add_executable(two_body_plot SOURCES demo/two_body_plot.cpp)
+    physix_add_executable(initial_positions_2D SOURCES
+        demo/plots/initial_positions_2D.cpp
+        demo/plots/initial_positions.cpp
+    )
+    physix_add_executable(initial_positions_3D SOURCES
+        demo/plots/initial_positions_3D.cpp
+        demo/plots/initial_positions.cpp
+    )
+    physix_add_executable(asteroid_belt SOURCES demo/plots/asteroid_belt.cpp)
+    physix_add_executable(debris_playback SOURCES demo/plots/debris_playback.cpp)
+    physix_add_executable(two_body_plot SOURCES demo/plots/two_body_plot.cpp)
+
+    physix_add_executable(adaptive_integrator_comparison SOURCES demo/benchmarks/adaptive_integrator_comparison.cpp)
 endif()
 
 target_sources(physix PRIVATE core/plot/plot_runs.cpp core/plot/animation.cpp)
@@ -52,4 +59,10 @@ endif()
 if(PHYSIX_ENABLE_SDL_GPU)
     include(cmake/SDLRenderer.cmake)
     include(cmake/SDLApp.cmake)
+
+    add_executable(two_body_window demo/sdl/two_body_window.cpp)
+    target_link_libraries(two_body_window PRIVATE physix_sdl_renderer)
+
+    add_executable(two_body_app demo/sdl/two_body_app.cpp)
+    target_link_libraries(two_body_app PRIVATE physix_workspace)
 endif()

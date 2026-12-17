@@ -2,7 +2,7 @@
 #include "plot/animation.h"
 #include "demo/presets/catalog.h"
 #include "system/simulation.h"
-#include "presets/debris/debris_presets.h"
+#include "demo/presets/debris/debris_presets.h"
 
 #include <iostream>
 #include <string>

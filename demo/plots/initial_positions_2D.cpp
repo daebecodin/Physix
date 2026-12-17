@@ -1,4 +1,4 @@
-#include "demo/initial_positions.h"
+#include "initial_positions.h"
 #include "integrators/euler.h"
 #include "integrators/leapfrog.h"
 

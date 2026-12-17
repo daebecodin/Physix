@@ -1,4 +1,4 @@
-#include "demo/initial_positions.h"
+#include "initial_positions.h"
 #include "integrators/euler.h"
 #include "integrators/leapfrog.h"
 #include "integrators/rk4.h"
@@ -18,7 +18,7 @@ int main()
 
     const std::array<const math::Integrator*, 3> integrators {&euler, &leapfrog, &rk4};
 
-    const std::array camera_offset {2.0f, -3.0f, 7.0f};
+    constexpr std::array camera_offset {2.0f, -3.0f, 7.0f};
 
     return Physix::Demo::run_initial_positions(Physix::Plot::Dimension::ThreeD, save_every, integrators, camera_offset);
 }

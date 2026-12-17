@@ -43,7 +43,7 @@ namespace math
     }
 
     template <class Real>
-    Real inverseSquareAcceleration(Real strength, Real distanceSquared)
+    constexpr Real inverseSquareAcceleration(Real strength, Real distanceSquared)
     {
         return strength / distanceSquared;
     }
@@ -59,7 +59,7 @@ namespace math
     }
 
     template <class Real>
-    std::array<Real, 3> scaledDirection(Real magnitude, Real x, Real y, Real z, Real distance)
+    constexpr std::array<Real, 3> scaledDirection(Real magnitude, Real x, Real y, Real z, Real distance)
     {
         return {magnitude * x / distance, magnitude * y / distance, magnitude * z / distance};
     }

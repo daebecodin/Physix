@@ -21,6 +21,8 @@
 #include "integrators/rk4-embedded.h"
 #include "integrators/rk4.h"
 #include "integrators/sph-leapfrog.h"
+#include "math/gravity_detail.h"
+#include "math/numerical.h"
 #include "particle.h"
 #include "simulation.h"
 #include "sph/adaptive_sph.h"
@@ -29,6 +31,12 @@
 
 using namespace std;
 namespace initial = Physix::InitialConditions;
+
+static_assert(math::squaredMagnitude(3, 4) == 25);
+static_assert(math::cross_product({1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}) ==
+              std::array{0.0, 0.0, 1.0});
+static_assert(math::inverseSquareAcceleration(12.0, 4.0) == 3.0);
+static_assert(math::scaledDirection(3.0, 0.0, 2.0, 0.0, 2.0) == std::array{0.0, 3.0, 0.0});
 
 static System<double> make_two_body_orbit()
 {

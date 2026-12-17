@@ -21,12 +21,12 @@ namespace math
     }
 
     template <class Real>
-    Real squaredMagnitude(Real x, Real y, Real z = Real{})
+    constexpr Real squaredMagnitude(Real x, Real y, Real z = Real{})
     {
         return x * x + y * y + z * z;
     }
 
-    inline std::array<double, 3> cross_product(const std::array<double, 3>& a, const std::array<double, 3>& b)
+    constexpr std::array<double, 3> cross_product(const std::array<double, 3>& a, const std::array<double, 3>& b)
     {
         const auto& [ax, ay, az] = a;
         const auto& [bx, by, bz] = b;

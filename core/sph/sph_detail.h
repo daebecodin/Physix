@@ -14,10 +14,32 @@ namespace sph::detail
     double kernel_normalization(double h);
 
     /** @brief Evaluates the spline shape at q = distance / h. */
-    double kernel_shape(double q);
+    constexpr double kernel_shape(double q)
+    {
+        if (q < 1.0)
+        {
+            return 1.0 + q * q * (-1.5 + 0.75 * q);
+        }
+        if (q < 2.0)
+        {
+            const double tail = 2.0 - q;
+            return 0.25 * tail * tail * tail;
+        }
+        return 0.0;
+    }
 
     /** @brief Evaluates the shape derivative divided by q for q < 2. */
-    double kernel_gradient_factor(double q);
+    constexpr double kernel_gradient_factor(double q)
+    {
+        // Cancel q analytically in the inner branch so coincident particles have zero gradient.
+        if (q < 1.0)
+        {
+            return -3.0 + 2.25 * q;
+        }
+
+        const double tail = 2.0 - q;
+        return -0.75 * tail * tail / q;
+    }
 
     /** @brief Returns each component of a minus b. */
     std::array<double, 3> difference(const std::array<double, 3>& a, const std::array<double, 3>& b);

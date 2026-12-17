@@ -31,33 +31,11 @@ namespace sph
             return normalization;
         }
 
-        /** @brief Evaluates the cubic spline shape at q = distance / h. */
-        double kernel_shape(double q)
-        {
-            if (q < 1.0)
-            {
-                return 1.0 + q * q * (-1.5 + 0.75 * q);
-            }
-            if (q < 2.0)
-            {
-                const double tail = 2.0 - q;
-                return 0.25 * tail * tail * tail;
-            }
-            return 0.0;
-        }
-
-        /** @brief Returns the derivative of the kernel shape divided by q for q < 2. */
-        double kernel_gradient_factor(double q)
-        {
-            // Cancel q analytically in the inner branch so coincident particles have zero gradient.
-            if (q < 1.0)
-            {
-                return -3.0 + 2.25 * q;
-            }
-
-            const double tail = 2.0 - q;
-            return -0.75 * tail * tail / q;
-        }
+        static_assert(kernel_shape(0.0) == 1.0);
+        static_assert(kernel_shape(1.0) == 0.25);
+        static_assert(kernel_shape(2.0) == 0.0);
+        static_assert(kernel_gradient_factor(0.0) == -3.0);
+        static_assert(kernel_gradient_factor(1.0) == -0.75);
 
         /** @brief Returns the three components of a - b. */
         std::array<double, 3> difference(const std::array<double, 3>& a,

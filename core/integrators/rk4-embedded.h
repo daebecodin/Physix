@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <span>
 #include <string_view>
 #include <array>
@@ -132,6 +133,39 @@ namespace math
             .order_low = 5,
             .order_high = 6,
     };
+
+    namespace detail
+    {
+        template <std::size_t Stages>
+        consteval bool valid_builtin_tableau(const Tableau<Stages>& tableau)
+        {
+            const auto near = [](double value, double expected) {
+                constexpr double tolerance = 1e-12;
+                const double error = value - expected;
+                return error >= -tolerance && error <= tolerance;
+            };
+
+            for (std::size_t stage = 0; stage < Stages; ++stage)
+            {
+                const auto& row = tableau.a[stage];
+                // Explicit methods use only derivatives from earlier stages.
+                if (std::any_of(row.begin() + stage, row.end(), [](double weight) { return weight != 0.0; }) ||
+                    !near(std::accumulate(row.begin(), row.end(), 0.0), tableau.c[stage]))
+                {
+                    return false;
+                }
+            }
+
+            return tableau.order_low > 0 && tableau.order_high > tableau.order_low &&
+                   near(std::accumulate(tableau.b_low.begin(), tableau.b_low.end(), 0.0), 1.0) &&
+                   near(std::accumulate(tableau.b_high.begin(), tableau.b_high.end(), 0.0), 1.0);
+        }
+    }
+
+    static_assert(detail::valid_builtin_tableau(tab_RKF45), "Invalid RKF45 tableau");
+    static_assert(detail::valid_builtin_tableau(tab_DOPRI54), "Invalid DOPRI54 tableau");
+    static_assert(detail::valid_builtin_tableau(tab_RKF78), "Invalid RKF78 tableau");
+    static_assert(detail::valid_builtin_tableau(tab_DVERK65), "Invalid DVERK65 tableau");
 
     /** @brief Componentwise tolerances for accepting an embedded Runge–Kutta trial. */
     struct EmbeddedRKTolerances

@@ -104,7 +104,7 @@ namespace math
             Position center{};
             double halfWidth{};
 
-            Cube child(std::size_t octant) const
+            constexpr Cube child(std::size_t octant) const
             {
                 const double offset = halfWidth / 2.0;
                 Cube result{center, offset};
@@ -247,7 +247,7 @@ namespace math
         }
 
         /** @brief Encodes the upper halves of x, y, and z in bits 0, 1, and 2. */
-        std::size_t octantAt(const Position& position, const Position& center)
+        constexpr std::size_t octantAt(const Position& position, const Position& center)
         {
             std::size_t octant = 0;
             for (std::size_t axis = 0; axis < dimensions; ++axis)
@@ -259,6 +259,10 @@ namespace math
             }
             return octant;
         }
+
+        static_assert(octantAt({1.0, -1.0, 1.0}, {}) == 0b101);
+        static_assert(octantAt({}, {}) == 0b111);
+        static_assert(Cube{{}, 2.0}.child(0b101).center == Position{1.0, -1.0, 1.0});
 
         /** @brief Partitions the shared source indices in place, once per axis. */
         OctantSources splitOctants(std::span<const double> positions,

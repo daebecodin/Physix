@@ -16,10 +16,14 @@ namespace Physix::Plot::detail
     {
         constexpr std::size_t max_display_samples = 4096;
 
-        std::size_t evenly_spaced_index(std::size_t index, std::size_t source_count, std::size_t sample_count)
+        constexpr std::size_t evenly_spaced_index(std::size_t index, std::size_t source_count,
+                                                 std::size_t sample_count)
         {
             return sample_count == 1 ? 0 : index * (source_count - 1) / (sample_count - 1);
         }
+
+        static_assert(evenly_spaced_index(0, 10, 1) == 0);
+        static_assert(evenly_spaced_index(2, 10, 3) == 9);
 
         struct OrbitView
         {

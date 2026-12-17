@@ -71,6 +71,7 @@ Pass the target name to `cmake --build --preset <preset> --target <target>`. Run
 | Preset features | Target | Purpose |
 | --- | --- | --- |
 | SDL or both | `physix_sdl` | Main SDL app with scene presets |
+| SDL or both | `two_body_window`, `two_body_app` | Custom two-body system in the standalone renderer or full app |
 | Plot or both | `initial_positions_2D`, `initial_positions_3D` | Solar system plots |
 | Plot or both | `two_body_plot` | Two-body orbit plot |
 | Plot or both | `adaptive_integrator_comparison` | Adaptive integrator comparison |

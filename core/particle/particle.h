@@ -16,7 +16,9 @@
 #include <map>
 #include <optional>
 
-/** @brief Initial properties used to create a particle. */
+/** @brief Initial properties used to create a particle.
+ *
+ * */
 struct ParticleInitialConditions
 {
     std::string name;

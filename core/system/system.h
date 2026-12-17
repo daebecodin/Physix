@@ -385,6 +385,12 @@ class System<Real>::Builder
             return *this;
         }
 
+        Builder& add_debris(const ParticleInitialConditions& particle)
+        {
+            draft_.add_debris(particle);
+            return *this;
+        }
+
         Builder& gravity_solver(GravitySolver solver)
         {
             draft_.set_gravity_solver(solver);
@@ -536,6 +542,7 @@ inline ParticleId System<Real>::add_debris(const ParticleInitialConditions& part
         throw;
     }
 }
+
 
 template <class Real>
 inline bool System<Real>::erase(ParticleId id)

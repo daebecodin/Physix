@@ -21,6 +21,10 @@ namespace
     namespace debris = Physix::Debris;
     namespace presets = Physix::Presets;
 
+    static_assert(((Point{1.0, 2.0, 3.0} - Point{1.0, 1.0, 1.0}) * 2.0).xyz() ==
+                  std::array{0.0, 2.0, 4.0});
+    static_assert((Point{1.0, 0.0, 0.0} + Point{2.0, 4.0, 0.0}).squared_length() == 25.0);
+
     void require(bool condition, const char* message)
     {
         if (!condition)

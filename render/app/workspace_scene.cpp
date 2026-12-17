@@ -28,12 +28,6 @@ namespace Physix::Render
         constexpr std::size_t max_preview_samples = 10'000;
         constexpr std::size_t rk4_method = 2;
 
-        // Keep enough credit for an adaptive proposal, while bounding backlog.
-        double credit_limit(double initial_step, double next_step, bool adaptive)
-        {
-            return 24.0 * (adaptive ? std::max(initial_step, next_step) : initial_step);
-        }
-
         bool finite(Point point)
         {
             return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
@@ -156,7 +150,7 @@ namespace Physix::Render
         clumps_.clear();
         former_trails_.clear();
         relative_to_ = 0;
-        next_dt_ = credit_ = accepted_dt_ = 0.0;
+        stepper_ = {};
         ++revision_;
     }
 
@@ -268,7 +262,7 @@ namespace Physix::Render
             throw std::out_of_range("Unknown integrator");
         }
         method_ = index;
-        next_dt_ = 0.0;
+        stepper_.next_dt = 0.0;
     }
 
     void WorkspaceScene::set_gravity_solver(GravitySolver solver, double opening_angle)
@@ -283,51 +277,41 @@ namespace Physix::Render
         }
         system_.set_barnes_hut_opening_angle(opening_angle);
         system_.set_gravity_solver(solver);
-        next_dt_ = 0.0;
+        stepper_.next_dt = 0.0;
         ++revision_;
     }
 
     void WorkspaceScene::set_gravity(double gravity)
     {
         system_.set_gravity(gravity);
-        next_dt_ = 0.0;
+        stepper_.next_dt = 0.0;
         ++revision_;
     }
 
     BodyId WorkspaceScene::advance(double wall_seconds, BodyId inspected)
     {
-        if (dt <= 0.0 || speed <= 0.0 || bodies_.empty())
+        if (bodies_.empty())
         {
-            credit_ = 0.0;
+            stepper_.credit = 0.0;
             return inspected;
         }
 
-        const bool adaptive = methods()[method_].adaptive;
-        const double initial_step = clumps_.empty() ? dt : std::min(dt, 0.02);
-        const double suggested_step = adaptive && next_dt_ > 0.0 ? next_dt_ : initial_step;
-        credit_ = std::min(credit_ + wall_seconds * speed,
-                           credit_limit(initial_step, suggested_step, adaptive));
-        const auto deadline = Clock::now() + std::chrono::milliseconds(8);
-        const double start = time();
-        for (int step_index = 0; step_index < 32; ++step_index)
+        SimulationStepOptions options {.dt = dt, .speed = speed, .adaptive = methods()[method_].adaptive};
+        // Keep debris contact checks on the existing short timestep.
+        if (!clumps_.empty())
         {
-            const double suggested = adaptive && next_dt_ > 0.0 ? next_dt_ : initial_step;
-            // Debris contacts still need the existing short step; ordinary adaptive
-            // steps may grow, but cannot advance beyond the accumulated scene time.
-            const double bounded = clumps_.empty() ? suggested : std::min(suggested, initial_step);
-            const double minimum_credit = adaptive ? std::min(initial_step, bounded) : bounded;
-            if (credit_ < minimum_credit || Clock::now() >= deadline)
-            {
-                break;
-            }
-            const double proposal = adaptive ? std::min(bounded, credit_) : bounded;
+            options.max_dt = std::min(dt, 0.02);
+        }
+
+        const double start = time();
+        stepper_.advance(wall_seconds, options, [&](double proposal)
+        {
             if (merge_solids && bodies_.size() > 1)
             {
                 inspected = merge_solid_contacts(inspected);
             }
-            step(proposal);
-            credit_ -= accepted_dt_;
-        }
+            return step(proposal);
+        });
         if (time() == start)
         {
             return inspected;
@@ -404,7 +388,7 @@ namespace Physix::Render
         }
 
         synchronize_bodies();
-        next_dt_ = 0.0;
+        stepper_.next_dt = 0.0;
         if (reference_changed)
         {
             set_relative_to(relative_to_);
@@ -412,12 +396,11 @@ namespace Physix::Render
         return inspected;
     }
 
-    void WorkspaceScene::step(double proposal)
+    math::StepResult WorkspaceScene::step(double proposal)
     {
         const auto result = system_.step(proposal, methods()[method_].solver);
         synchronize_bodies();
-        accepted_dt_ = result.dt_used;
-        next_dt_ = result.dt_next;
+        return result;
     }
 
     void WorkspaceScene::synchronize_bodies()

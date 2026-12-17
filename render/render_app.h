@@ -1,5 +1,7 @@
 #pragma once
 
+#include "system.h"
+#include "system/simulation_stepper.h"
 #include "system_renderer.h"
 
 #include <SDL3/SDL.h>
@@ -11,6 +13,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -329,4 +332,28 @@ namespace Physix::Render
             std::filesystem::path shaders_;
             std::vector<std::unique_ptr<Window>> windows_;
     };
+
+    /**
+     * @brief Displays a borrowed system until the window closes.
+     * @param system System to display for the duration of the call.
+     * @param title Initial window title.
+     * @param options Window dimensions and view settings.
+     * @param update Optional callback receiving wall seconds before each unpaused frame is drawn.
+     * @return Zero on normal exit, or one if window setup or the frame loop fails.
+     */
+    int physix_window(const System<double>& system, std::string_view title = "Physix Window",
+                      WindowOptions options = {}, const std::function<void(double)>& update = {});
+
+    /**
+     * @brief Displays and advances a caller-owned system using the shared frame stepper.
+     * @param system System advanced in place while the window is unpaused.
+     * @param integrator Integrator used for each simulation step.
+     * @param simulation Playback speed and timestep settings.
+     * @param title Initial window title.
+     * @param options Window dimensions and view settings.
+     * @return Zero on normal exit, or one if window setup or the frame loop fails.
+     */
+    int physix_window(System<double>& system, const math::Integrator& integrator,
+                      SimulationStepOptions simulation, std::string_view title = "Physix Window",
+                      WindowOptions options = {});
 }

@@ -1,7 +1,11 @@
 #include "workspace_app.h"
+#include "demo/presets/catalog.h"
+#include "system.h"
 
 #include <algorithm>
 #include <exception>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace Physix::Render
@@ -72,4 +76,30 @@ namespace Physix::Render
         SDL_Quit();
         return result;
     }
+
+    /*
+     * construct a system the app from a system
+     * transferring system ownership to the sdl app
+     */
+    int run_physix_app(System<double> system, std::string_view title) 
+    {
+        return run_workspace_app([&system, title] 
+            {
+                return std::make_unique<Workspace>(std::move(system), title);
+            });
+    }
+
+    /*
+     * constructing a window from a preset
+     */
+    using preset_info = Physix::Demo::PresetInfo;
+    int run_physix_app(const preset_info& preset)
+    {
+        return run_workspace_app([&preset]
+        {
+            return std::make_unique<Workspace>(preset);
+        });
+    }
 }
+
+

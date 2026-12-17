@@ -14,16 +14,23 @@
 #include <numbers>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace Physix::Render
 {
     namespace
     {
+        /*
+         * 
+         */
         std::string window_title(std::string_view name)
         {
-            return std::string("Physix | ").append(name);
+            return name.empty() ? std::string("Physix") : std::string("Physix  | ").append(name);
         }
 
+        /*
+         * 
+         */
         SDL_Window* create_window(std::string_view name)
         {
             const auto title = window_title(name);
@@ -36,6 +43,9 @@ namespace Physix::Render
             return window;
         }
 
+        /*
+         * 
+         */
         bool slider(const char* name, double& value, double low, double high, const char* format,
                     ImGuiSliderFlags flags = 0)
         {
@@ -43,6 +53,9 @@ namespace Physix::Render
                                        flags | ImGuiSliderFlags_AlwaysClamp);
         }
 
+        /*
+         * 
+         */
         void draw_arrow(ImDrawList& draw, ImVec2 from, ImVec2 to, ImU32 color, float thickness)
         {
             const float dx = to.x - from.x;
@@ -63,16 +76,25 @@ namespace Physix::Render
         }
     }
 
+    /*
+     * 
+     */
     Workspace::Workspace(const ScenePreset& preset)
         : Workspace(WorkspaceScene(preset), preset.name, preset.launch_speed_scale)
     {
         camera_fit_scale_ = preset.camera_fit_scale;
     }
 
+    /*
+     * 
+     */
     Workspace::Workspace(System<double> system, std::string_view title)
         : Workspace(WorkspaceScene(std::move(system)), title)
     {}
 
+    /*
+     * 
+     */
     Workspace::Workspace(WorkspaceScene scene, std::string_view title, double launch_speed_scale)
         : window_(create_window(title), SDL_DestroyWindow),
           renderer_(*window_, detail::default_shader_directory()), scene_(std::move(scene)),

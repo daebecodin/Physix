@@ -3,6 +3,7 @@
 #include "integrators/integrator.h"
 #include "demo/presets/catalog.h"
 #include "core/system/system.h"
+#include "system/simulation_stepper.h"
 
 #include <array>
 #include <cstddef>
@@ -21,11 +22,11 @@ namespace Physix::Render
     struct Point
     {
         double x {}, y {}, z {};
-        Point operator+(Point other) const { return {x + other.x, y + other.y, z + other.z}; }
-        Point operator-(Point other) const { return {x - other.x, y - other.y, z - other.z}; }
-        Point operator*(double factor) const { return {x * factor, y * factor, z * factor}; }
-        double squared_length() const { return x * x + y * y + z * z; }
-        std::array<double, 3> xyz() const { return {x, y, z}; }
+        constexpr Point operator+(Point other) const { return {x + other.x, y + other.y, z + other.z}; }
+        constexpr Point operator-(Point other) const { return {x - other.x, y - other.y, z - other.z}; }
+        constexpr Point operator*(double factor) const { return {x * factor, y * factor, z * factor}; }
+        constexpr double squared_length() const { return x * x + y * y + z * z; }
+        constexpr std::array<double, 3> xyz() const { return {x, y, z}; }
     };
 
     using BodyId = std::uint64_t;
@@ -92,7 +93,7 @@ namespace Physix::Render
             std::size_t method() const { return method_; }
             std::size_t revision() const { return revision_; }
             double time() const { return system_.time(); }
-            double accepted_dt() const { return accepted_dt_; }
+            double accepted_dt() const { return stepper_.accepted_dt; }
             double energy() const { return system_.total_energy(); }
             double softening() const { return system_.gravity_softening(); }
             bool tracer_disk() const { return tracer_disk_; }
@@ -105,7 +106,7 @@ namespace Physix::Render
             bool merge_solids = true;
 
         private:
-            void step(double proposal);
+            math::StepResult step(double proposal);
             BodyId merge_solid_contacts(BodyId inspected);
             void synchronize_bodies();
             void load_system(System<double> system);
@@ -122,7 +123,7 @@ namespace Physix::Render
             BodyId relative_to_ {};
             std::size_t method_ = 1;
             std::size_t revision_ {};
-            double accepted_dt_ {}, credit_ {}, next_dt_ {};
+            SimulationStepper stepper_;
             bool tracer_disk_ {};
     };
 
